@@ -71,7 +71,7 @@
 
         - Google Chrome: ``スクリプトパス\chrome``
         - Microsoft Edge: ``スクリプトパス\msedge``
-        
+
 
     .. admonition:: ブラウザへの再接続について
         :class: hint
@@ -1017,6 +1017,18 @@ HTTPリクエスト
     :rtype: :ref:`web_request`
     :return: リクエストを行うための :ref:`web_request`
 
+.. function:: WebSession()
+
+    | 空のWebSessionオブジェクトを返します
+    | :ref:`WebRequest` の ``session`` メソッドにこのオブジェクトを渡すことで複数のリクエスト間でセッションを共有できるようになります
+
+    :rtype: WebSession
+    :return: セッション情報を格納するWebSessionオブジェクト
+
+    .. admonition:: 等価比較ができません
+        :class: warning
+
+        | ``WebSession`` オブジェクト同士の比較はいかなる場合も ``FALSE`` を返します (制限事項)
 
 .. _web_request:
 
@@ -1079,6 +1091,24 @@ WebRequestオブジェクト
         | 未指定の場合は追加されません
 
         :param 文字列 トークン: 認証トークン
+        :rtype: :ref:`web_request`
+        :return: 更新された :ref:`web_request`
+
+    .. method:: session(session)
+
+        | セッション情報を格納するWebSessionオブジェクトを追加します
+
+        :param WebSession session: WebSessionオブジェクト
+        :rtype: :ref:`web_request`
+        :return: 更新された :ref:`web_request`
+
+    .. method:: redirect(回数)
+
+        | リダイレクトループ時の最大数を指定
+        | FALSEならリダイレクトしない
+        | 未指定時は既定値
+
+        :param 数値またはFALSE 回数: リダイレクト最大回数 (1以上)
         :rtype: :ref:`web_request`
         :return: 更新された :ref:`web_request`
 

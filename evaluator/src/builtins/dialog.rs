@@ -105,7 +105,7 @@ pub fn logprint(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
     if let Some(m) = LOGPRINTWIN.get(){
         let mut guard = m.lock().unwrap();
         let lp = guard.as_mut()
-            .map_err(|e| builtin_func_error(e.message.clone()))?;
+            .map_err(|e| builtin_func_error(&*e.message))?;
         lp.set_visibility(flg, flg);
         lp.set_new_pos(x, y, width, height);
     }

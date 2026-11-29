@@ -4,7 +4,7 @@ use crate::{
         builtins::*,
         object::{
             browser::{BrowserBuilder, BrowserType},
-            WebRequest,
+            WebRequest, WebSession,
             HtmlNode,
         },
     };
@@ -20,6 +20,7 @@ pub fn builtin_func_sets() -> BuiltinFunctionSets {
     sets.add("browsercontrol", browser_control, get_desc!(browser_control));
     sets.add("browserbuilder", browser_builder, get_desc!(browser_builder));
     sets.add("remoteobjecttype", remote_object_type, get_desc!(remote_object_type));
+    sets.add("websession", websession, get_desc!(websession));
     sets.add("webrequest", webrequest, get_desc!(webrequest));
     sets.add("webrequestbuilder", webrequest_builder, get_desc!(webrequest_builder));
     sets.add("parsehtml", parse_html, get_desc!(parse_html));
@@ -110,6 +111,15 @@ pub fn remote_object_type(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFu
     Ok(t.into())
 }
 
+#[builtin_func_desc(
+    desc="セッション情報を保持するオブジェクト",
+    args=[],
+    rtype={desc="セッションオブジェクト",types="WebSession"}
+)]
+pub fn websession(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
+    let session = WebSession::new();
+    Ok(Object::WebSession(session))
+}
 #[builtin_func_desc(
     desc="指定URLにGETリクエストを送る",
     args=[

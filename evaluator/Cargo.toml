@@ -30,7 +30,7 @@ num-traits = "0.2"
 opencv = { version = "0.74.2", default-features = false, features = ["imgcodecs", "imgproc"], optional = true}
 rand = "0.8.5"
 regex = "1"
-reqwest = { version = "0.11", features = ["blocking"] }
+reqwest = { version = "0.13.5", features = ["blocking", "cookies"] }
 stacker = "0.1.14"
 scraper = "0.23.1"
 strum = "0.26.1"

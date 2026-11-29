@@ -3,7 +3,8 @@
 use std::net::UdpSocket;
 use std::sync::{Arc, RwLock};
 
-use super::{SocketResult, SOCKET_CLOSED_ERROR};
+use super::SocketResult;
+use crate::error::{UError, UErrorKind, UErrorMessage};
 
 #[derive(Debug, Clone)]
 pub struct UdpClient {
@@ -40,7 +41,7 @@ impl UdpClient {
     fn use_socket<T>(&self, f: impl FnOnce(&UdpSocket) -> SocketResult<T>) -> SocketResult<T> {
         let guard = self.socket.read().unwrap();
         let socket = guard.as_ref()
-            .ok_or(SOCKET_CLOSED_ERROR)?;
+            .ok_or(UError::new(UErrorKind::SocketError, UErrorMessage::SocketHasBeenClosed))?;
         f(socket)
     }
     /// データを送信する

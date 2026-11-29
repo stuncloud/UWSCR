@@ -259,7 +259,7 @@ pub fn getid(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
                 Some(m) => {
                     let guard = m.lock().unwrap();
                     let lp = guard.as_ref()
-                        .map_err(|e| builtin_func_error(e.message.clone()))?;
+                        .map_err(|e| builtin_func_error((*e.message).clone()))?;
                     lp.hwnd()
                 },
                 None => HWND::default(),

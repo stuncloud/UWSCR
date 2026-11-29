@@ -58,17 +58,17 @@ pub enum BuiltinFuncError {
     Kind(UErrorKind, UErrorMessage),
 }
 impl BuiltinFuncError {
-    pub fn new(message: UErrorMessage) -> Self {
-        Self::Error(message)
+    pub fn new(message: impl Into<UErrorMessage>) -> Self {
+        Self::Error(message.into())
     }
     pub fn new_with_kind(kind: UErrorKind, message: UErrorMessage) -> Self {
         Self::Kind(kind, message)
     }
-    pub fn message(&self) -> UErrorMessage {
+    pub fn message(&self) -> &UErrorMessage {
         match self {
-            BuiltinFuncError::UError(e) => e.message.clone(),
-            BuiltinFuncError::Error(e) => e.clone(),
-            BuiltinFuncError::Kind(_, e) => e.clone(),
+            BuiltinFuncError::UError(e) => &*e.message,
+            BuiltinFuncError::Error(e) => e,
+            BuiltinFuncError::Kind(_, e) => e,
         }
     }
     pub fn to_uerror(self, name: String) -> UError {
@@ -80,7 +80,18 @@ impl BuiltinFuncError {
     }
 }
 
-pub fn builtin_func_error(message: UErrorMessage) -> BuiltinFuncError {
+impl From<&UErrorMessage> for UErrorMessage {
+    fn from(value: &UErrorMessage) -> Self {
+        value.clone()
+    }
+}
+impl From<&Box<UErrorMessage>> for UErrorMessage {
+    fn from(value: &Box<UErrorMessage>) -> Self {
+        *value.clone()
+    }
+}
+
+pub fn builtin_func_error(message: impl Into<UErrorMessage>) -> BuiltinFuncError {
     BuiltinFuncError::new(message)
 }
 

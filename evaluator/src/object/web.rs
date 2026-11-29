@@ -10,6 +10,8 @@ use reqwest::{
     header::{HeaderMap, HeaderName, HeaderValue, InvalidHeaderName, InvalidHeaderValue},
     blocking::{Client, Response, RequestBuilder},
     Method,
+    cookie::Jar,
+    redirect::Policy,
 };
 
 impl From<InvalidHeaderValue> for UError {
@@ -25,6 +27,28 @@ impl From<InvalidHeaderName> for UError {
 
 type WebResult<T> = Result<T, UError>;
 
+#[derive(Debug, Clone)]
+pub struct WebSession(Arc<Jar>);
+impl WebSession {
+    fn store(&self) -> Arc<Jar> {
+        Arc::clone(&self.0)
+    }
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+impl Default for WebSession {
+    fn default() -> Self {
+        let jar = Jar::default();
+        Self(Arc::new(jar))
+    }
+}
+impl PartialEq for WebSession {
+    fn eq(&self, _other: &Self) -> bool {
+        false
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct WebRequest {
     // builder: ClientBuilder,
@@ -34,6 +58,8 @@ pub struct WebRequest {
     body: Option<String>,
     basic: Option<(String, Option<String>)>,
     bearer: Option<String>,
+    session: Option<WebSession>,
+    redirect: Option<usize>,
 }
 impl std::fmt::Display for WebRequest {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -66,12 +92,31 @@ impl WebRequest {
     fn set_bearer_auth(&mut self, token: String) {
         self.bearer = Some(token);
     }
+    fn set_session(&mut self, session: &WebSession) {
+        self.session = Some(session.clone());
+    }
+    fn set_redirect(&mut self, count: usize) {
+        self.redirect.replace(count);
+    }
     fn client(&self) -> WebResult<Client> {
         let builder = Client::builder();
         let builder = if let Some(ua) = &self.user_agent {
             builder.user_agent(ua)
         } else {
             builder
+        };
+        let builder = match &self.session {
+            Some(session) => builder.cookie_provider(session.store()),
+            None => builder,
+        };
+        let builder = match self.redirect {
+            Some(0) => {
+                builder.redirect(Policy::none())
+            },
+            Some(max) => {
+                builder.redirect(Policy::limited(max))
+            },
+            None => builder,
         };
         let client = builder.build()?;
         Ok(client)
@@ -154,6 +199,16 @@ impl WebRequest {
                 let url = args.as_string(0)?;
                 let res = self.request(Method::HEAD, &url)?;
                 Some(Object::WebResponse(res))
+            },
+            "session" => {
+                let session = args.as_web_session(0)?;
+                self.set_session(session);
+                None
+            },
+            "redirect" => {
+                let redirect = args.as_f64(0)? as _;
+                self.set_redirect(redirect);
+                None
             },
             _ => Err(UError::new(
                 UErrorKind::WebRequestError,
@@ -257,6 +312,7 @@ trait WebArg {
     fn as_string(&self, index: usize) -> WebResult<String>;
     fn _as_bool(&self, index: usize) -> WebResult<bool>;
     fn as_f64(&self, index: usize) -> WebResult<f64>;
+    fn as_web_session(&self, index: usize) -> WebResult<&WebSession>;
 }
 impl WebArg for Vec<Object> {
     fn as_string(&self, index: usize) -> WebResult<String> {
@@ -277,6 +333,14 @@ impl WebArg for Vec<Object> {
         let obj = self.get(index).ok_or(UError::new(UErrorKind::WebRequestError, UErrorMessage::BuiltinArgRequiredAt(index+1)))?;
         obj.as_f64(false)
             .ok_or(UError::new(UErrorKind::WebRequestError, UErrorMessage::ArgumentIsNotNumber(index+1, obj.to_string())))
+    }
+    fn as_web_session(&self, index: usize) -> WebResult<&WebSession> {
+        let obj = self.get(index).ok_or(UError::new(UErrorKind::WebRequestError, UErrorMessage::BuiltinArgRequiredAt(index+1)))?;
+        if let Object::WebSession(session) = obj {
+            Ok(session)
+        } else {
+            Err(UError::new(UErrorKind::WebRequestError, UErrorMessage::Any("WebSession Required".into())))
+        }
     }
 }
 

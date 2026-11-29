@@ -836,7 +836,7 @@ impl WebViewRemoteObject {
             },
             o => {
                 let value = Value::try_from(o)
-                    .map_err(|err| WebViewError::UError(err.message))?;
+                    .map_err(|err| WebViewError::UError(*err.message))?;
                 Ok(json!({"value": value}))
             }
         }
