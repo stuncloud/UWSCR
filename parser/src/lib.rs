@@ -574,7 +574,7 @@ impl Parser {
                         if self.builder.is_in_module_member_definition() {
                             match &statement.statement {
                                 // 関数定義はメンバに加える
-                                Statement::Function { name:_, params:_, body:_, is_proc:_, is_async:_ } => {
+                                Statement::Function { name:_, params:_, body:_, is_proc:_, is_async:_, fend_row:_ } => {
                                     self.builder.push_def(statement);
                                 },
                                 _ => {
@@ -3195,8 +3195,9 @@ impl Parser {
         if ! self.is_current_closing_token_expected(BlockEnd::Fend) {
             return None;
         }
+        let fend_row = self.current_token_pos().row;
 
-        Some(Statement::Function{name, params, body, is_proc, is_async})
+        Some(Statement::Function{name, params, body, is_proc, is_async, fend_row})
     }
 
 
@@ -3216,7 +3217,7 @@ impl Parser {
 
         let has_constructor = members.iter()
             .any(|s| {
-                if let Statement::Function { name, params:_, body:_, is_proc: true, is_async:_ } = &s.statement {
+                if let Statement::Function { name, params:_, body:_, is_proc: true, is_async:_, fend_row:_ } = &s.statement {
                     name.0.eq_ignore_ascii_case(&identifier.0)
                 } else {
                     false
@@ -5687,7 +5688,8 @@ fend
                                 )
                             ],
                             is_proc: false,
-                            is_async: false
+                            is_async: false,
+                            fend_row: 4,
                         }, 2
                     )
                 ]
@@ -5711,6 +5713,7 @@ fend
                             body: vec![],
                             is_proc: true,
                             is_async: false,
+                            fend_row: 3,
                         }, 2
                     )
                 ]
@@ -5733,6 +5736,7 @@ fend
                             body: vec![],
                             is_proc: true,
                             is_async: false,
+                            fend_row: 3,
                         }, 2
                     )
                 ]
@@ -5754,6 +5758,7 @@ fend
                             body: vec![],
                             is_proc: true,
                             is_async: false,
+                            fend_row: 3,
                         }, 2
                     )
                 ]
@@ -5796,6 +5801,7 @@ fend
                             ],
                             is_proc: false,
                             is_async: false,
+                            fend_row: 6,
                         }, 4
                     ),
                 ],
@@ -6318,6 +6324,7 @@ public p3 = 1
                     body: vec![],
                     is_proc: false,
                     is_async: false,
+                    fend_row: 10,
                 }, 9
             ),
             StatementWithRow::new_expected(
@@ -6327,6 +6334,7 @@ public p3 = 1
                     body: vec![],
                     is_proc: true,
                     is_async: false,
+                    fend_row: 12,
                 }, 11
             ),
             StatementWithRow::new_expected(
@@ -6336,6 +6344,7 @@ public p3 = 1
                     body: vec![],
                     is_proc: false,
                     is_async: false,
+                    fend_row: 14,
                 }, 13
             ),
         ];
@@ -6412,6 +6421,7 @@ endmodule
                                 ],
                                 is_proc: true,
                                 is_async: false,
+                                fend_row: 9,
                             }, 7
                         ),
                         StatementWithRow::new_expected(
@@ -6441,6 +6451,7 @@ endmodule
                                 ],
                                 is_proc: false,
                                 is_async: false,
+                                fend_row: 13,
                             }, 11
                         ),
                         StatementWithRow::new_expected(
@@ -6525,7 +6536,8 @@ fend
                     ],
                     body: vec![],
                     is_proc: false,
-                    is_async: false
+                    is_async: false,
+                    fend_row: 3,
                 },
                 2
             )
@@ -6608,7 +6620,8 @@ fend
                             ],
                             body: vec![],
                             is_proc: false,
-                            is_async: false
+                            is_async: false,
+                            fend_row: 7,
                         },
                         2
                     )

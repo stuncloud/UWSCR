@@ -1,3 +1,8 @@
+use std::collections::HashMap;
+
+use evaluator::builtins::{BuiltinName, BuiltinNameDesc, get_builtin_names};
+use indexmap::IndexMap;
+use parser::ast::{DefDllParam, FuncParam, Program, Statement, StatementWithRow};
 use tower_lsp::lsp_types::*;
 
 pub fn get_snippets() -> Vec<CompletionItem> {
@@ -1124,5 +1129,488 @@ fn new_snippet(detail: &str, label: &str, snippet: &str, doc_title: &str, doc: &
         // data: todo!(),
         // tags: todo!(),
         ..Default::default()
+    }
+}
+
+
+pub struct UCompletionItems {
+    builtin: Vec<CompletionItem>,
+    snippets: Vec<CompletionItem>,
+    script: HashMap<Url, ScriptCompletions>,
+}
+impl UCompletionItems {
+    pub fn new() -> Self {
+        let builtin: Vec<CompletionItem> = get_builtin_names().iter()
+            .filter(|name| name.is_visible())
+            .flat_map(|name| Vec::<CompletionItem>::from(BuiltinNameWrapper(name)))
+            .collect();
+        let snippets = get_snippets();
+        Self { builtin, snippets, script: HashMap::new() }
+    }
+    pub fn push(&mut self, url: &Url, program: &Program) {
+        let items = ScriptCompletions::new(program);
+        self.script.insert(url.clone(), items);
+    }
+    pub fn items(&self, url: &Url, row: usize) -> Vec<CompletionItem> {
+        let iter = self.builtin.iter()
+            .chain(self.snippets.iter());
+        if let Some(script) = self.script.get(url) {
+            iter.chain(script.iter(row)).cloned().collect()
+        } else {
+            iter.cloned().collect()
+        }
+    }
+}
+struct ScriptCompletions {
+    global: Vec<CompletionItem>,
+    main: Vec<CompletionItem>,
+    /// usizeはstatementの開始行
+    scope: IndexMap<(usize, usize), Vec<CompletionItem>>,
+}
+impl ScriptCompletions {
+    fn new(program: &Program) -> Self {
+        let (global, scope) = Self::global_items(&program.global);
+        let main = Self::local_items(&program.script);
+        Self { global, main, scope }
+    }
+    fn global_items(stmts: &[StatementWithRow]) -> (Vec<CompletionItem>, IndexMap<(usize, usize), Vec<CompletionItem>>) {
+        let mut global = Vec::new();
+        let mut scope = IndexMap::new();
+
+        for stmt in stmts {
+            match &stmt.statement {
+                // Statement::Dim(items, _) => todo!(),
+                Statement::Public(items) => {
+                    for (name, _) in items {
+                        push_user_name_completion(&mut global, CompletionItemKind::VARIABLE, name);
+                    }
+                },
+                Statement::Const(items) => {
+                    for (name, _) in items {
+                        push_user_name_completion(&mut global, CompletionItemKind::CONSTANT, name);
+                    }
+                },
+                Statement::HashTbl(items, _) => {
+                    for (name, _) in items {
+                        push_user_name_completion(&mut global, CompletionItemKind::VARIABLE, name);
+                    }
+                },
+                Statement::Hash(hash_sugar) if hash_sugar.is_public => {
+                    push_user_name_completion(&mut global, CompletionItemKind::VARIABLE, &hash_sugar.name);
+                },
+                // Statement::Print(expression) => todo!(),
+                // Statement::Call(program, expressions) => todo!(),
+                Statement::DefDll { name, alias:_, params, ret_type:_, path:_ } => {
+                    push_user_function_completion(&mut global, name, params);
+                },
+                // Statement::Expression(expression) => todo!(),
+                // Statement::For { loopvar, from, to, step, block, alt } => todo!(),
+                // Statement::ForIn { loopvar, index_var, islast_var, collection, block, alt } => todo!(),
+                // Statement::While(expression, statement_with_rows) => todo!(),
+                // Statement::Repeat(statement_with_row, statement_with_rows) => todo!(),
+                // Statement::Continue(_) => todo!(),
+                // Statement::Break(_) => todo!(),
+                // Statement::IfSingleLine { condition, consequence, alternative } => todo!(),
+                // Statement::If { condition, consequence, alternative } => todo!(),
+                // Statement::ElseIf { condition, consequence, alternatives } => todo!(),
+                // Statement::Select { expression, cases, default } => todo!(),
+                Statement::Function { name, params, body, is_proc, is_async:_, fend_row } => {
+                    push_user_function_completion(&mut global, name, params);
+                    let key = (stmt.row, *fend_row);
+                    let local = Self::function_items(params, body, *is_proc);
+                    scope.insert(key, local);
+                },
+                // Statement::Exit => todo!(),
+                // Statement::ExitExit(_) => todo!(),
+                Statement::Module(identifier, block) => {
+                    push_user_name_completion(&mut global, CompletionItemKind::MODULE, identifier);
+                    Self::module_function_items(block, &mut scope);
+                },
+                Statement::Class(identifier, block) => {
+                    push_user_name_completion(&mut global, CompletionItemKind::CLASS, identifier);
+                    Self::module_function_items(block, &mut scope);
+                },
+                Statement::Struct(identifier, _) => {
+                    push_user_name_completion(&mut global, CompletionItemKind::STRUCT, identifier);
+                },
+                Statement::TextBlock(identifier, _) => {
+                    push_user_name_completion(&mut global, CompletionItemKind::CONSTANT, identifier);
+                },
+                // Statement::With(expression, statement_with_rows) => todo!(),
+                // Statement::Try { trys, except, finally } => todo!(),
+                // Statement::Option(option_setting) => todo!(),
+                Statement::Enum(_, uenum) => {
+                    push_user_name_completion(&mut global, CompletionItemKind::CONSTANT, &uenum.name);
+                },
+                // Statement::Thread(expression) => todo!(),
+                // Statement::ComErrIgn => todo!(),
+                // Statement::ComErrRet => todo!(),
+                _ => {}
+            }
+        }
+
+        scope.sort_keys();
+        (global, scope)
+    }
+    fn param_items(params: &[FuncParam]) -> Vec<CompletionItem> {
+        params.iter()
+            .filter_map(|param| {
+                param.name_ref().map(|name| new_user_name_completion(CompletionItemKind::VARIABLE, name) )
+            })
+            .collect()
+    }
+    fn function_items(params: &[FuncParam], body: &[StatementWithRow], is_proc: bool) -> Vec<CompletionItem> {
+        let mut local = Self::local_items(body);
+        local.extend(Self::param_items(params));
+        if !is_proc {
+            push_user_name_completion(&mut local, CompletionItemKind::VARIABLE, "result");
+        }
+        local
+    }
+    fn module_function_items(stmts: &[StatementWithRow], scope: &mut IndexMap<(usize, usize), Vec<CompletionItem>>) {
+        let mut members = Vec::new();
+        for stmt in stmts {
+            match &stmt.statement {
+                Statement::Dim(items, _) => {
+                    for (name, _) in items {
+                        push_user_name_completion(&mut members, CompletionItemKind::VARIABLE, name);
+                    }
+                },
+                Statement::Public(items) => {
+                    for (name, _) in items {
+                        push_user_name_completion(&mut members, CompletionItemKind::VARIABLE, name);
+                    }
+                },
+                Statement::Const(items) => {
+                    for (name, _) in items {
+                        push_user_name_completion(&mut members, CompletionItemKind::CONSTANT, name);
+                    }
+                },
+                Statement::HashTbl(items, _) => {
+                    for (name, _) in items {
+                        push_user_name_completion(&mut members, CompletionItemKind::VARIABLE, name);
+                    }
+                },
+                Statement::Hash(hash_sugar) => {
+                    push_user_name_completion(&mut members, CompletionItemKind::VARIABLE, &hash_sugar.name);
+                },
+                Statement::DefDll { name, alias, params, ret_type, path } => {
+                    let name = alias.as_ref().unwrap_or(name);
+                    push_user_function_completion(&mut members, name, params);
+                },
+                Statement::Function { name, params, body:_, is_proc:_, is_async:_, fend_row:_ } => {
+                    push_user_function_completion(&mut members, name, params);
+                },
+                Statement::TextBlock(identifier, literal) => {
+                    push_user_name_completion(&mut members, CompletionItemKind::CONSTANT, identifier);
+                },
+                Statement::Enum(_, uenum) => {
+                    push_user_name_completion(&mut members, CompletionItemKind::CONSTANT, &uenum.name);
+                },
+                _ => {}
+            }
+        }
+        for stmt in stmts {
+            if let Statement::Function { name:_, params, body, is_proc, is_async:_, fend_row } = &stmt.statement {
+                let key = (stmt.row, *fend_row);
+                let mut local = Self::function_items(params, body, *is_proc);
+                local.extend(members.iter().cloned());
+                push_user_name_completion(&mut local, CompletionItemKind::VARIABLE, "this");
+                scope.insert(key, local);
+            }
+        }
+    }
+    fn local_items(stmts: &[StatementWithRow]) -> Vec<CompletionItem> {
+        let mut local = Vec::new();
+        for stmt in stmts {
+            match &stmt.statement {
+                Statement::Dim(items, _) => {
+                    for (name, _) in items {
+                        push_user_name_completion(&mut local, CompletionItemKind::VARIABLE, name);
+                    }
+                },
+                Statement::HashTbl(items, _) => {
+                    for (name, _) in items {
+                        push_user_name_completion(&mut local, CompletionItemKind::VARIABLE, name);
+                    }
+                },
+                Statement::Hash(hash_sugar) if !hash_sugar.is_public => {
+                    push_user_name_completion(&mut local, CompletionItemKind::VARIABLE, &hash_sugar.name);
+                },
+                Statement::For { loopvar:_, from:_, to:_, step:_, block, alt } => {
+                    local.extend(Self::local_items(block));
+                    if let Some(alt) = alt {
+                        local.extend(Self::local_items(alt));
+                    }
+                },
+                Statement::ForIn { loopvar:_, index_var:_, islast_var:_, collection:_, block, alt } => {
+                    local.extend(Self::local_items(block));
+                    if let Some(alt) = alt {
+                        local.extend(Self::local_items(alt));
+                    }
+                },
+                Statement::While(_, block) => {
+                    local.extend(Self::local_items(block));
+                },
+                Statement::Repeat(_, block) => {
+                    local.extend(Self::local_items(block));
+                },
+                Statement::IfSingleLine { condition:_, consequence:_, alternative:_ } => {},
+                Statement::If { condition:_, consequence, alternative } => {
+                    local.extend(Self::local_items(consequence));
+                    if let Some(alt) = alternative {
+                        local.extend(Self::local_items(alt));
+                    }
+                },
+                Statement::ElseIf { condition:_, consequence, alternatives } => {
+                    local.extend(Self::local_items(consequence));
+                    for (_, alternative) in alternatives {
+                        local.extend(Self::local_items(alternative));
+                    }
+                },
+                Statement::Select { expression:_, cases, default } => {
+                    for (_, case) in cases {
+                        local.extend(Self::local_items(case));
+                    }
+                    if let Some(def) = default {
+                        local.extend(Self::local_items(def));
+                    }
+                },
+                Statement::With(_, block) => {
+                    local.extend(Self::local_items(block));
+                },
+                _ => {}
+            }
+        }
+        local
+    }
+    fn get_scope(&self, row: usize) -> Option<&Vec<CompletionItem>> {
+        self.scope.iter()
+            .find_map(|((row1, row2), v)| {
+                (row.ge(row1) && row.le(row2)).then_some(v)
+            })
+    }
+    fn iter(&self, row: usize) -> impl Iterator<Item = &CompletionItem> {
+        let local = if let Some(scope) = self.get_scope(row) {
+            scope.iter()
+        } else {
+            self.main.iter()
+        };
+        self.global.iter().chain(local)
+    }
+}
+
+struct BuiltinNameWrapper<'a>(&'a BuiltinName);
+
+impl From<BuiltinNameWrapper<'_>> for Vec<CompletionItem> {
+    fn from(wrapper: BuiltinNameWrapper) -> Self {
+        let name = wrapper.0.name();
+        match wrapper.0.desc() {
+            Some(desc) => match desc {
+                BuiltinNameDesc::Function(desc) => {
+                    let label = name.to_ascii_lowercase();
+                    // let pos = label.len() as u32 + 1;
+                    match &desc.args {
+                        Some(args) => {
+                            args.as_params_and_document().into_iter()
+                                .map(|pd| {
+                                    new_completion_item(
+                                        CompletionItemKind::FUNCTION,
+                                        desc.desc.clone(),
+                                        format!("{label}({})", pd.snippet_params),
+                                        label.clone(),
+                                        Some(format!("({})", pd.params)),
+                                        pd.label_desc,
+                                        Some(pd.document)
+                                    )
+                                })
+                                .collect()
+                        },
+                        None => {
+                            let item = new_completion_item(
+                                CompletionItemKind::FUNCTION,
+                                desc.desc.clone(),
+                                label.clone(),
+                                label,
+                                Some("()".into()),
+                                None,
+                                None
+                            );
+                            vec![item]
+                        },
+                    }
+                },
+                BuiltinNameDesc::Const(desc) => {
+                    let label = name.to_ascii_uppercase();
+                    let item = new_completion_item(
+                        CompletionItemKind::CONSTANT,
+                        desc.to_string(),
+                        label.clone(),
+                        label,
+                        None,
+                        None,
+                        None
+                    );
+                    vec![item]
+                },
+            },
+            None => {
+                let label = name.to_ascii_uppercase();
+                let detail = label.clone();
+                let item = new_completion_item(
+                    CompletionItemKind::CONSTANT,
+                    detail,
+                    label.clone(),
+                    label,
+                    None,
+                    None,
+                    None
+                );
+                vec![item]
+            },
+        }
+    }
+}
+
+
+fn push_user_name_completion(store: &mut Vec<CompletionItem>, kind: CompletionItemKind, label: impl std::fmt::Display) {
+    let item = new_user_name_completion(kind, label);
+    store.push(item);
+}
+fn new_user_name_completion(kind: CompletionItemKind, label: impl std::fmt::Display) -> CompletionItem {
+    CompletionItem {
+        label: label.to_string(),
+        label_details: None,
+        kind: Some(kind),
+        detail: None,
+        documentation: None,
+        deprecated: None,
+        preselect: None,
+        sort_text: None,
+        filter_text: None,
+        insert_text: Some(label.to_string()),
+        insert_text_format: Some(InsertTextFormat::PLAIN_TEXT),
+        insert_text_mode: None,
+        text_edit: None,
+        additional_text_edits: None,
+        command: None,
+        commit_characters: None,
+        data: None,
+        tags: None,
+    }
+}
+struct SnippetArgs<'a> {
+    args: SnippetArgsInner<'a>,
+}
+enum SnippetArgsInner<'a> {
+    Func(&'a Vec<FuncParam>),
+    DefDll(&'a Vec<DefDllParam>),
+}
+impl<'a> std::fmt::Display for SnippetArgs<'a> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.args {
+            SnippetArgsInner::Func(items) => {
+                for (n, arg) in items.iter().enumerate() {
+                    let i = n + 1;
+                    if i > 1 {
+                        write!(f, ", ")?;
+                    }
+                    write!(f, "${{{i}:{arg}}}")?;
+                }
+            },
+            SnippetArgsInner::DefDll(items) => {
+                let wrapper = DefDllParamWrapper(items, 0);
+                write!(f, "{wrapper}")?;
+            },
+        }
+        Ok(())
+    }
+}
+struct DefDllParamWrapper<'a>(&'a Vec<DefDllParam>, usize);
+impl std::fmt::Display for DefDllParamWrapper<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let m: usize = self.1;
+        for (n, arg) in self.0.iter().enumerate() {
+            let i = n + m + 1;
+            if i > 1 {
+                write!(f, ", ")?;
+            }
+            match arg {
+                DefDllParam::Param { dll_type, is_ref:_, size:_ } => {
+                    write!(f, "${{{}:{dll_type}}}", i)?;
+                },
+                DefDllParam::Struct(members) => {
+                    let wrapper = DefDllParamWrapper(members, i);
+                    write!(f, "{wrapper}")?;
+                },
+                DefDllParam::Callback(_, _) => {
+                    write!(f, "${{{}:callback}}", i)?;
+                },
+            }
+        }
+        Ok(())
+    }
+}
+impl<'a> From<&'a Vec<FuncParam>> for SnippetArgs<'a> {
+    fn from(args: &'a Vec<FuncParam>) -> Self {
+        Self { args: SnippetArgsInner::<'a>::Func(args) }
+    }
+}
+impl<'a> From<&'a Vec<DefDllParam>> for SnippetArgs<'a> {
+    fn from(args: &'a Vec<DefDllParam>) -> Self {
+        Self { args: SnippetArgsInner::<'a>::DefDll(args) }
+    }
+}
+
+fn push_user_function_completion<'a>(store: &mut Vec<CompletionItem>, label: impl std::fmt::Display, args: impl Into<SnippetArgs<'a>>) {
+    let args = args.into();
+    let item = CompletionItem {
+        label: label.to_string(),
+        label_details: None,
+        kind: Some(CompletionItemKind::FUNCTION),
+        detail: None,
+        documentation: None,
+        deprecated: None,
+        preselect: None,
+        sort_text: None,
+        filter_text: None,
+        insert_text: Some(format!("{label}({args})")),
+        insert_text_format: Some(InsertTextFormat::SNIPPET),
+        insert_text_mode: None,
+        text_edit: None,
+        additional_text_edits: None,
+        command: None,
+        commit_characters: None,
+        data: None,
+        tags: None,
+    };
+    store.push(item);
+}
+fn new_completion_item(kind: CompletionItemKind, detail: String, insert_text: String, label: String, label_detail: Option<String>, label_desc: Option<String>, document: Option<String>) -> CompletionItem {
+    CompletionItem {
+        label,
+        label_details: Some(CompletionItemLabelDetails {
+            detail: label_detail,
+            description: label_desc,
+        }),
+        kind: Some(kind),
+        detail: Some(detail),
+        documentation: document.map(|doc| Documentation::MarkupContent(MarkupContent {
+            kind: MarkupKind::Markdown,
+            value: doc,
+        })),
+        deprecated: None,
+        preselect: None,
+        sort_text: None,
+        filter_text: None,
+        insert_text: Some(insert_text),
+        insert_text_format: Some(InsertTextFormat::SNIPPET),
+        insert_text_mode: None,
+        text_edit: None,
+        additional_text_edits: None,
+        command: None,
+        commit_characters: None,
+        data: None,
+        tags: None,
     }
 }

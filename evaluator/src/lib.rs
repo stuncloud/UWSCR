@@ -640,7 +640,7 @@ impl Evaluator {
             Statement::Select {expression, cases, default} => {
                 self.eval_select_statement(expression, cases, default)
             },
-            Statement::Function {name, params, body, is_proc, is_async} => {
+            Statement::Function {name, params, body, is_proc, is_async, fend_row:_} => {
                 let Identifier(fname) = name;
                 let func = self.eval_funtcion_definition_statement(&fname, params, body, is_proc, is_async)?;
                 self.env.define_function(&fname, func)?;
@@ -1181,7 +1181,7 @@ impl Evaluator {
 
     fn eval_funtcion_definition_statement(&mut self, name: &String, params: Vec<FuncParam>, body: BlockStatement, is_proc: bool, is_async: bool) -> EvalResult<Object> {
         for statement in &body {
-            if let Statement::Function{name: _, params: _, body: _, is_proc: _, is_async: _} = statement.statement {
+            if let Statement::Function{name: _, params: _, body: _, is_proc: _, is_async: _, fend_row:_} = statement.statement {
                 return Err(UError::new(
                     UErrorKind::FuncDefError,
                     UErrorMessage::NestedDefinition
@@ -1247,7 +1247,7 @@ impl Evaluator {
                 Statement::Hash(hash) => {
                     self.eval_hash_sugar_statement(hash, Some(&module))?;
                 }
-                Statement::Function{name: i, params, body, is_proc, is_async} => {
+                Statement::Function{name: i, params, body, is_proc, is_async, fend_row:_} => {
                     let Identifier(func_name) = i;
                     let mut new_body = Vec::new();
                     for statement in body {
@@ -1289,7 +1289,7 @@ impl Evaluator {
                                 self.env.define_module_const(&name, value.clone())?;
                                 module.add(name, value, ContainerType::Const);
                             },
-                            Statement::Function{name: _, params: _, body: _, is_proc: _, is_async: _}  => {
+                            Statement::Function{name: _, params: _, body: _, is_proc: _, is_async: _, fend_row:_}  => {
                                 return Err(UError::new(
                                     UErrorKind::FuncDefError,
                                     UErrorMessage::NestedDefinition
