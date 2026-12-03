@@ -94,6 +94,8 @@ pub struct Lexer {
     bracket_pairs: Option<Pairs>,
     /// ( と ) のペア数カウント, dllパスの終端位置
     def_dll: Option<(u32, usize)>,
+    /// 新しい行かどうか
+    is_new_row: bool,
 }
 
 #[cfg(debug_assertions)]
@@ -132,6 +134,7 @@ impl Lexer {
             def_dll: None,
             paren_pairs: None,
             bracket_pairs: None,
+            is_new_row: true,
         };
         lexer.read_char();
 
@@ -475,6 +478,9 @@ impl Lexer {
                 return TokenInfo::new_with_pos(self.consume_identifier(), p, skipped);
             },
         };
+
+        self.is_new_row = token == Token::Eol;
+
         if token == Token::Eol && self.textblock_flg {
             self.is_textblock = true;
             self.textblock_flg = false;
@@ -724,22 +730,26 @@ impl Lexer {
             "nan" => Token::NaN,
             "var" | "ref" => Token::Ref,
             "args" | "prms" => Token::Variadic,
-            "option" => self.consume_option(),
+            "option" if self.is_new_row => self.consume_option(literal),
             "thread" => Token::Thread,
             "async" => Token::Async,
             "await" => Token::Await,
             "com_err_ign" => Token::ComErrIgn,
             "com_err_ret" => Token::ComErrRet,
             "com_err_flg" => Token::ComErrFlg,
-            _ => Token::Identifier(literal.to_string()),
+            _ => Token::Identifier(literal),
         }
     }
 
-    fn consume_option(&mut self) -> Token {
+    fn consume_option(&mut self, literal: String) -> Token {
         self.skip_whitespace();
         let pos = self.pos;
         let ident = self.get_identifier();
-        Token::Option(ident.to_ascii_lowercase(), pos)
+        if ident.is_empty() {
+            Token::Identifier(literal)
+        } else {
+            Token::Option(ident.to_ascii_lowercase(), pos)
+        }
     }
 
     fn consume_number(&mut self) -> Token {
