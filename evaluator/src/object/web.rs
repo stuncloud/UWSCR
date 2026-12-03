@@ -247,7 +247,7 @@ impl From<Response> for WebResponse {
         let mut header = HashTbl::new(false, false);
         for (k, v) in response.headers() {
             let value = v.to_str().ok();
-            header.insert(k.to_string(), value.into());
+            header.insert_response_header(k, value);
         }
 
         let body = response.text().ok();
