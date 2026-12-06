@@ -726,9 +726,6 @@ impl Evaluator {
             ConditionType::Default => Ok(self.eval_expression(expression)?.is_truthy()),
         }
     }
-    fn is_and_expression(expr: &Expression) -> bool {
-        matches!(expr, Expression::Infix(Infix::And|Infix::AndL, _, _))
-    }
     fn eval_conditional_expression_short_circuit(&mut self, expression: Expression, cond_type: &ConditionType) -> EvalResult<ShortCircuitCondition> {
         match expression {
             Expression::Infix(Infix::And|Infix::AndL, l, r) => {
