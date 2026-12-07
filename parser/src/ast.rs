@@ -196,6 +196,8 @@ pub enum Expression {
     EmptyArgument,
     /// コールバック関数の引数であることを示す
     Callback,
+    /// ( 式 )
+    Group(Box<Expression>),
 }
 
 impl Expression {
@@ -258,6 +260,7 @@ impl fmt::Display for Expression {
             Expression::RefArg(a) => write!(f, "var {}", a),
             Expression::EmptyArgument => write!(f, ""),
             Expression::Callback => write!(f, "callback"),
+            Expression::Group(expr) => write!(f, "({expr})"),
         }
     }
 }

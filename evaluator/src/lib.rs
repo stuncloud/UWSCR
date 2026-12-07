@@ -1595,19 +1595,18 @@ impl Evaluator {
             Expression::CompoundAssign(l, r, i) => {
                 let left = self.eval_expression(*l.clone())?;
                 let right = self.eval_expression(*r)?;
-                if i == Infix::Plus {
-                    if let Object::UObject(u) = left {
-                        // UObjectの配列はpushできる
-                        // let new_value = Self::object_to_serde_value(right)?;
-                        return if u.push(right) {
-                            Ok(Object::UObject(u))
-                        } else {
-                            Err(UError::new(
-                                UErrorKind::UObjectError,
-                                UErrorMessage::PlusAssignToObjectTypeValueNotAllowed,
-                            ))
-                        };
-                    }
+                if i == Infix::Plus
+                && let Object::UObject(u) = left {
+                    // UObjectの配列はpushできる
+                    // let new_value = Self::object_to_serde_value(right)?;
+                    return if u.push(right) {
+                        Ok(Object::UObject(u))
+                    } else {
+                        Err(UError::new(
+                            UErrorKind::UObjectError,
+                            UErrorMessage::PlusAssignToObjectTypeValueNotAllowed,
+                        ))
+                    };
                 }
                 let value= self.eval_infix_expression(i, left, right)?;
                 self.eval_assign_expression(*l, value)?
@@ -1630,6 +1629,7 @@ impl Evaluator {
             Expression::EmptyArgument => Object::EmptyParam,
             Expression::Callback => Object::Empty,
             Expression::RefArg(e) => self.eval_expr(*e)?,
+            Expression::Group(e) => self.eval_expr(*e)?,
         };
         Ok(obj)
     }

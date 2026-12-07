@@ -2450,10 +2450,9 @@ impl Parser {
             },
             Token::Period => {
                 let e = self.parse_with_dot_expression();
-                if state.is_start_of_line() && e.is_some() {
-                    if let Some(e) = self.parse_assignment(e.clone().unwrap(), start) {
-                        return Some(e);
-                    }
+                if state.is_start_of_line() && e.is_some()
+                && let Some(e) = self.parse_assignment(e.clone().unwrap(), start) {
+                    return Some(e);
                 }
                 e?
             },
@@ -3030,7 +3029,7 @@ impl Parser {
         if ! self.bump_to_next_expected_token(Token::Rparen)? {
             None
         } else {
-            expression
+            expression.map(Box::new).map(Expression::Group)
         }
     }
 
