@@ -356,20 +356,19 @@ impl Fopen {
     pub fn close(&mut self) -> FopenResult<bool> {
         let mut list = FILE_LIST.lock().unwrap();
         if let Some(index) = list.iter().position(|(id, _)| *id == self.id) {
-            if self.can_write() {
-                if let Some(buf) = &self.buf {
-                    let text = buf.to_string();
-                    if let Some((_, openfile)) = list.get_mut(index) {
-                        match openfile {
-                            OpenFile::File(file) => {
-                                self.to_file(file, text)?;
-                            },
-                            OpenFile::New(opt) => {
-                                let mut file = opt.open(&self.path)?;
-                                self.to_file(&mut file, text)?;
-                            },
-                        };
-                    }
+            if self.can_write()
+            && let Some(buf) = &self.buf {
+                let text = buf.to_string();
+                if let Some((_, openfile)) = list.get_mut(index) {
+                    match openfile {
+                        OpenFile::File(file) => {
+                            self.to_file(file, text)?;
+                        },
+                        OpenFile::New(opt) => {
+                            let mut file = opt.open(&self.path)?;
+                            self.to_file(&mut file, text)?;
+                        },
+                    };
                 }
             }
             list.remove(index);
@@ -1518,7 +1517,7 @@ impl Csv {
     fn should_drop(&self) -> bool {
         self.path.is_some() && self.opt.is_some()
     }
-    pub fn open(file: &str, header: bool, delimiter: u8) -> FopenResult<Self> {
+    pub fn open(file: &str, header: bool, delimiter: u8, flg: u32) -> FopenResult<Self> {
         let path = PathBuf::from(file);
         let mut opt = OpenOptions::new();
         opt.write(true);
@@ -1531,6 +1530,11 @@ impl Csv {
             Fopen::_decode(&buf)?
         } else {
             (FopenEncoding::Utf8, String::new())
+        };
+
+        let encoding = match FopenFlag::from(flg).encoding {
+            FopenEncoding::Auto => encoding,
+            encoding_from_flg => encoding_from_flg,
         };
 
         let buf = Self::csv_to_buffer(csv, header, delimiter)?;
@@ -1573,6 +1577,9 @@ impl Csv {
                         stream.write_all(cow.as_ref())?;
                     },
                     _ => {
+                        if self.encoding == FopenEncoding::Utf8B {
+                            stream.write_all(&[0xEF, 0xBB, 0xBF])?;
+                        }
                         stream.write_all(csv.as_bytes())?;
                     }
                 };

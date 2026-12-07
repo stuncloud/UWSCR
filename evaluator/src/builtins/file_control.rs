@@ -77,6 +77,7 @@ pub enum FileConst {
         {o,n="オープンモード",t="定数",d=r#"ファイルの開き方を以下の定数で指定、OR連結可
 - F_READ: 読み取りできるようにする (デフォルト)
 - F_WRITE: 書き込みできるようにする
+- F_WRITE1: Shift_JISで書き込む
 - F_WRITE8: UTF-8で書き込む
 - F_WRITE8B: BOM付きUTF-8で書き込む
 - F_WRITE16: UTF-16LEで書き込む
@@ -618,6 +619,11 @@ pub fn zip(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
         {n="csv",t="文字列",d="csvファイルのパス"},
         {o, n="ヘッダ",t="真偽値",d="csvファイルにヘッダ行があるかどうか"},
         {o, n="TSVモード",t="真偽値またはASCII文字",d="TRUEでセパレータがTSVになる"},
+        {o, n="書き込みエンコーディング",t="F_WRITE定数",d="以下の定数のいずれかにより書き出し時のエンコーディングを指定する
+- F_WRITE1: Shift_JISで書き込む
+- F_WRITE8: UTF-8で書き込む
+- F_WRITE8B: BOM付きUTF-8で書き込む
+- F_WRITE16: UTF-16LEで書き込む"},
     ]
     rtype={desc="開いたCSVを示すオブジェクト", types="CSVオブジェクト"}
 )]
@@ -640,7 +646,8 @@ pub fn csvopen(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
         },
         TwoTypeArg::U(b) => if b {b'\t'} else {b','},
     };
-    let csv = Csv::open(&file, header, delimiter)
+    let flg = args.get_as_int(3, Some(0))?;
+    let csv = Csv::open(&file, header, delimiter, flg)
         .map_err(|e| builtin_func_error(UErrorMessage::FopenError(e)))?;
     Ok(Object::Csv(Arc::new(RwLock::new(csv))))
 }
