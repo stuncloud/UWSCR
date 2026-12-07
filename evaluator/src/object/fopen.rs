@@ -1549,10 +1549,11 @@ impl Csv {
     pub fn close(&mut self) -> FopenResult<()> {
         if self.changed {
             // 変更があった場合のみ書き込みを行う
-            if let (Some(path), Some(opt)) = (&self.path, &self.opt) {
-                let file = opt.open(path)?;
+            if let (Some(path), Some(opt)) = (&self.path, self.opt.as_mut()) {
+                let file = opt.truncate(true).open(path)?;
 
                 let csv = self.buffer_to_csv()?;
+
                 let mut stream = BufWriter::new(file);
                 match self.encoding {
                     FopenEncoding::Utf16LE => {
