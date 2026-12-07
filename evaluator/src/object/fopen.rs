@@ -1591,7 +1591,6 @@ impl Csv {
         let mut reader = csv::ReaderBuilder::new()
             .has_headers(header)
             .delimiter(delimiter)
-            .trim(csv::Trim::All)
             .flexible(true)
             .from_reader(rdr);
         let headers = if header {
