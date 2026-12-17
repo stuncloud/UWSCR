@@ -806,24 +806,6 @@ impl From<usize> for Object {
         Object::Num(val as f64)
     }
 }
-impl From<Option<String>> for Object {
-    fn from(val: Option<String>) -> Self {
-        if let Some(s) = val {
-            Object::String(s)
-        } else {
-            Object::Empty
-        }
-    }
-}
-impl From<Option<&str>> for Object {
-    fn from(val: Option<&str>) -> Self {
-        if let Some(s) = val {
-            Object::String(s.to_string())
-        } else {
-            Object::Empty
-        }
-    }
-}
 impl From<Vec<String>> for Object {
     fn from(val: Vec<String>) -> Self {
         let arr = val.into_iter()
@@ -853,7 +835,14 @@ impl From<Object> for i32 {
         }
     }
 }
-
+impl<I: Into<Object>> From<Option<I>> for Object {
+    fn from(value: Option<I>) -> Self {
+        match value {
+            Some(o) => o.into(),
+            None => Object::Empty,
+        }
+    }
+}
 
 /* 演算 */
 impl PartialOrd for Object {

@@ -259,7 +259,7 @@ pub fn getid(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
                 Some(m) => {
                     let guard = m.lock().unwrap();
                     let lp = guard.as_ref()
-                        .map_err(|e| builtin_func_error((*e.message).clone()))?;
+                        .map_err(|e| builtin_func_error_from_message((*e.message).clone()))?;
                     lp.hwnd()
                 },
                 None => HWND::default(),
@@ -1435,7 +1435,7 @@ pub fn searchimage(evaluator: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinF
         score
     } else if score < 0.0 || !(80.0..=100.0).contains(&score){
         // 範囲外エラー
-        return Err(builtin_func_error(UErrorMessage::GivenNumberIsOutOfRange(80, 100)));
+        return Err(builtin_func_error_from_message(UErrorMessage::GivenNumberIsOutOfRange(80, 100)));
     } else {
         // 80～100であれば100で割る
         score / 100.0
@@ -1454,7 +1454,7 @@ pub fn searchimage(evaluator: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinF
             },
             TwoTypeArg::U(arr) => {
                 if arr.len() > 4 {
-                    return Err(builtin_func_error(UErrorMessage::ArrayArgSizeOverflow(4)));
+                    return Err(builtin_func_error_from_message(UErrorMessage::ArrayArgSizeOverflow(4)));
                 }
                 let left = arr.first().and_then(|o| o.as_f64(false)).map(|n| n as i32);
                 let top = arr.get(1).and_then(|o| o.as_f64(false)).map(|n| n as i32);
@@ -2646,7 +2646,7 @@ pub fn chkclr(evaluator: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncRe
             },
             TwoTypeArg::U(arr) => {
                 if arr.len() > 3 {
-                    return Err(builtin_func_error(UErrorMessage::ArrayArgSizeOverflow(3)));
+                    return Err(builtin_func_error_from_message(UErrorMessage::ArrayArgSizeOverflow(3)));
                 }
                 Some(obj_vec_to_u8_slice(arr))
             },
@@ -2660,7 +2660,7 @@ pub fn chkclr(evaluator: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncRe
         },
         TwoTypeArg::U(arr) => {
             if arr.len() > 3 {
-                return Err(builtin_func_error(UErrorMessage::ArrayArgSizeOverflow(3)));
+                return Err(builtin_func_error_from_message(UErrorMessage::ArrayArgSizeOverflow(3)));
             }
             let color = obj_vec_to_u8_slice(arr);
             CheckColor::new(color, threshold)
@@ -2668,7 +2668,7 @@ pub fn chkclr(evaluator: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncRe
     };
     let range = args.get_as_array(2, Some(vec![]))?;
     if range.len() > 4 {
-        return Err(builtin_func_error(UErrorMessage::ArrayArgSizeOverflow(4)));
+        return Err(builtin_func_error_from_message(UErrorMessage::ArrayArgSizeOverflow(4)));
     }
     let to_i32 = |i: usize| range.get(i).and_then(|o| o.as_f64(false).map(|n| n as i32));
     let left = to_i32(0);

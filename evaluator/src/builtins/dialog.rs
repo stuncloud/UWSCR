@@ -105,7 +105,7 @@ pub fn logprint(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
     if let Some(m) = LOGPRINTWIN.get(){
         let mut guard = m.lock().unwrap();
         let lp = guard.as_mut()
-            .map_err(|e| builtin_func_error(&*e.message))?;
+            .map_err(|e| builtin_func_error_from_message(&*e.message))?;
         lp.set_visibility(flg, flg);
         lp.set_new_pos(x, y, width, height);
     }
@@ -166,10 +166,10 @@ pub fn msgbox(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
     let title = DIALOG_TITLE.as_str();
 
     let msgbox = MsgBox::new(title, &message, x, y, MsgBoxButton(btns), defbtn, font, enable_link)
-        .map_err(|e| builtin_func_error(UWindowError(e)))?;
+        .map_err(|e| builtin_func_error_from_message(UWindowError(e)))?;
 
     let result = msgbox.message_loop()
-        .map_err(|e| builtin_func_error(UWindowError(e)))?;
+        .map_err(|e| builtin_func_error_from_message(UWindowError(e)))?;
 
     let x = result.point.x;
     let y = result.point.y;
@@ -193,7 +193,7 @@ pub fn msgbox(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
 pub fn input(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
     let mut msg = args.get_as_string_array(0)?;
     let mut label = match msg.len() {
-        0 => return Err(builtin_func_error(UErrorMessage::EmptyArrayNotAllowed)),
+        0 => return Err(builtin_func_error_from_message(UErrorMessage::EmptyArrayNotAllowed)),
         1 => vec![None],
         _ => msg.drain(1..).map(Some).collect::<Vec<_>>(),
     };
@@ -222,10 +222,10 @@ pub fn input(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
     let caption = msg.pop().unwrap_or_default();
 
     let input = InputBox::new(title, Some(font), caption, fields, x, y)
-            .map_err(|e| builtin_func_error(UWindowError(e)))?;
+            .map_err(|e| builtin_func_error_from_message(UWindowError(e)))?;
 
     let result = input.message_loop()
-        .map_err(|e| builtin_func_error(UWindowError(e)))?;
+        .map_err(|e| builtin_func_error_from_message(UWindowError(e)))?;
 
     let x = result.point.x;
     let y = result.point.y;
@@ -342,9 +342,9 @@ pub fn slctbox(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
     let font = Some(DIALOG_FONT_FAMILY.clone());
     let title = DIALOG_TITLE.as_str();
     let slct = Slctbox::new(title, message, r#type, items, progress, font, pos_x, pos_y)
-            .map_err(|e| builtin_func_error(UWindowError(e)))?;
+            .map_err(|e| builtin_func_error_from_message(UWindowError(e)))?;
     let result = slct.message_loop()
-        .map_err(|e| builtin_func_error(UWindowError(e)))?;
+        .map_err(|e| builtin_func_error_from_message(UWindowError(e)))?;
 
     set_dlg_point(result.point.x, result.point.y, &SLCTBOX_POINT);
     let obj = match result.result {
@@ -385,9 +385,9 @@ pub fn popupmenu(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult 
         .map(|o| o.into())
         .collect();
     let popup = PopupMenu::new(items)
-        .map_err(|e| builtin_func_error(UErrorMessage::UWindowError(e)))?;
+        .map_err(|e| builtin_func_error_from_message(UErrorMessage::UWindowError(e)))?;
     let selected = popup.show(x, y)
-        .map_err(|e| builtin_func_error(UWindowError(e)))?;
+        .map_err(|e| builtin_func_error_from_message(UWindowError(e)))?;
 
     Ok(selected.into())
 }
@@ -452,7 +452,7 @@ pub fn balloon(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
         let back_color = args.get_as_int_or_empty::<u32>(7)?;
         let transparency = args.get_as_int(8, Some(0))?;
         let balloon = Balloon::new(&message, x, y, font, fore_color, back_color, shape, transparency)
-            .map_err(|e| builtin_func_error(UWindowError(e)))?;
+            .map_err(|e| builtin_func_error_from_message(UWindowError(e)))?;
         Some(balloon)
     };
 
@@ -520,8 +520,8 @@ impl From<FormOptions> for u32 {
     ],
     rtype={desc="非同期フラグによりFormオブジェクトかForm情報オブジェクトを返す",types="FormまたはForm情報"}
 )]
-pub fn createform(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
-    let file = args.get_as_string(0, None)?;
+pub fn createform(evaluator: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
+    let path = args.get_as_string(0, None)?;
     let title = args.get_as_string(1, None)?;
     let sync = args.get_as_bool(2, Some(false))?;
     let opt = args.get_as_int::<u32>(3, Some(0))?;
@@ -531,13 +531,12 @@ pub fn createform(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult
     let y = args.get_as_int_or_empty::<i32>(7)?;
     let size = FormSize::new(x, y, w, h);
 
-    let form = WebViewForm::new(&title, size, opt)?;
-    form.run(&file)?;
+    let form = WebViewForm::start(title, size, opt, path, evaluator)
+        .map_err(builtin_func_error_from_uerror)?;
     if sync {
         Ok(Object::WebViewForm(form))
     } else {
-        let value = form.message_loop()?;
-        Ok(value.into())
+        form.wait().map_err(builtin_func_error_from_uerror)
     }
 }
 
@@ -545,12 +544,12 @@ pub fn createform(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult
     desc="使用不可"
 )]
 pub fn getformdata(_: &mut Evaluator, _args: BuiltinFuncArgs) -> BuiltinFuncResult {
-    Err(builtin_func_error(UErrorMessage::UnavailableFunction))
+    Err(builtin_func_error_from_message(UErrorMessage::UnavailableFunction))
 }
 
 #[builtin_func_desc(
     desc="使用不可"
 )]
 pub fn setformdata(_: &mut Evaluator, _args: BuiltinFuncArgs) -> BuiltinFuncResult {
-    Err(builtin_func_error(UErrorMessage::UnavailableFunction))
+    Err(builtin_func_error_from_message(UErrorMessage::UnavailableFunction))
 }

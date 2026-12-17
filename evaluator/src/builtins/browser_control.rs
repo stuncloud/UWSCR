@@ -58,7 +58,7 @@ pub enum BcEnum {
 pub fn browser_control(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
     let t = args.get_as_int(0, None)?;
     let Some(browser_type) = FromPrimitive::from_i32(t) else {
-        return Err(builtin_func_error(UErrorMessage::InvalidBrowserType(t)));
+        return Err(builtin_func_error_from_message(UErrorMessage::InvalidBrowserType(t)));
     };
     let r#type = match browser_type {
         BcEnum::BC_CHROME => BrowserType::Chrome,
@@ -85,7 +85,7 @@ pub fn browser_control(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncR
 pub fn browser_builder(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
     let t = args.get_as_int(0, None)?;
     let Some(browser_type) = FromPrimitive::from_i32(t) else {
-        return Err(builtin_func_error(UErrorMessage::InvalidBrowserType(t)));
+        return Err(builtin_func_error_from_message(UErrorMessage::InvalidBrowserType(t)));
     };
     let r#type = match browser_type {
         BcEnum::BC_CHROME => BrowserType::Chrome,

@@ -39,7 +39,7 @@ fn join(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
     let from = args.get_as_int::<usize>(3, Some(0))?;
     let to = args.get_as_int::<usize>(4, Some(arr.len() - 1))?;
     if to >= arr.len() {
-        return Err(builtin_func_error(
+        return Err(builtin_func_error_from_message(
             UErrorMessage::IndexOutOfBounds((to as f64).into())));
     }
     let slice = &arr[from..=to];
@@ -300,12 +300,12 @@ pub fn split(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
                             .collect::<Vec<_>>();
                         Ok(vec)
                     },
-                    Err(e) => Err(builtin_func_error(UErrorMessage::Any(e.to_string()))),
+                    Err(e) => Err(builtin_func_error_from_message(UErrorMessage::Any(e.to_string()))),
                 }
             });
         record
             .map(|r| r.map(Object::Array))
-            .unwrap_or(Err(builtin_func_error(UErrorMessage::Any("CSV conversion error".into()))))
+            .unwrap_or(Err(builtin_func_error_from_message(UErrorMessage::Any("CSV conversion error".into()))))
     } else {
         let split = str.split(delimiter.as_str());
         let mut arr = if num_flg {

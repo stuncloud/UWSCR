@@ -2,7 +2,7 @@ use crate::object::{
     Object, ObjectType,
     fopen::FopenError,
 };
-use crate::gui::UWindowError;
+use crate::gui::{UWindowError, WebViewError};
 use crate::builtins::system_controls::POFF;
 use crate::def_dll::DllType;
 
@@ -25,18 +25,18 @@ pub struct UError {
 }
 
 impl UError {
-    pub fn new(kind: UErrorKind, message: UErrorMessage) -> Self {
+    pub fn new(kind: UErrorKind, message: impl Into<Box<UErrorMessage>>) -> Self {
         Self {
             kind,
-            message: Box::new(message),
+            message: message.into(),
             is_com_error: false,
             line: UErrorLine::default()
         }
     }
-    pub fn new_com_error(kind: UErrorKind, message: UErrorMessage) -> Self {
+    pub fn new_com_error(kind: UErrorKind, message: impl Into<Box<UErrorMessage>>) -> Self {
         Self {
             kind,
-            message: Box::new(message),
+            message: message.into(),
             is_com_error: true,
             line: UErrorLine::default()
         }
@@ -609,7 +609,7 @@ pub enum UErrorMessage {
     InvalidCallbackArgType(DllType),
     CallbackReturnValueCastError,
     DllArgConstSizeIsNotValid,
-    FormError(String),
+    FormError(WebViewError),
     UObjectIsNotAnArray,
     PlusAssignToObjectTypeValueNotAllowed,
     UnavailableFunction,

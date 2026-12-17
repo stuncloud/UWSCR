@@ -147,7 +147,7 @@ fn getactiveoleobj(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResul
     // ignore IE
     match ComObject::get_instance(id, title, is_ie_allowed())? {
         Some(obj) => Ok(Object::ComObject(obj)),
-        None => Err(builtin_func_error(UErrorMessage::FailedToGetObject))
+        None => Err(builtin_func_error_from_message(UErrorMessage::FailedToGetObject))
     }
 }
 
@@ -186,14 +186,14 @@ pub fn oleevent(evaluator: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFunc
                     match evaluator.env.get_function(&name) {
                         Some(obj) => match obj {
                             Object::Function(func) => Ok(func),
-                            _ => Err(builtin_func_error(UErrorMessage::IsNotUserFunction(name))),
+                            _ => Err(builtin_func_error_from_message(UErrorMessage::IsNotUserFunction(name))),
                         },
-                        None => Err(builtin_func_error(UErrorMessage::FunctionNotFound(name))),
+                        None => Err(builtin_func_error_from_message(UErrorMessage::FunctionNotFound(name))),
                     }
                 },
                 TwoTypeArg::U(func) => Ok(func),
             },
-            None => Err(builtin_func_error(UErrorMessage::FunctionRequired)),
+            None => Err(builtin_func_error_from_message(UErrorMessage::FunctionRequired)),
         }?;
         com.set_event_handler(&interface, &event, func, evaluator.clone())?;
     } else {

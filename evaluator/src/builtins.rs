@@ -91,8 +91,11 @@ impl From<&Box<UErrorMessage>> for UErrorMessage {
     }
 }
 
-pub fn builtin_func_error(message: impl Into<UErrorMessage>) -> BuiltinFuncError {
+pub fn builtin_func_error_from_message(message: impl Into<UErrorMessage>) -> BuiltinFuncError {
     BuiltinFuncError::new(message)
+}
+pub fn builtin_func_error_from_uerror(uerror: impl Into<UError>) -> BuiltinFuncError {
+    BuiltinFuncError::UError(uerror.into())
 }
 
 impl From<windows::core::Error> for BuiltinFuncError {

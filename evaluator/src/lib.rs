@@ -2830,7 +2830,7 @@ impl Evaluator {
                             let args = arguments.into_iter()
                                 .map(|(_, arg)| arg)
                                 .collect();
-                            let obj = form.invoke_method(&member, args, self)?;
+                            let obj = form.invoke_method(&member, args)?;
                             Ok(obj)
                         },
                         MemberCaller::WebViewRemoteObject(remote) => {

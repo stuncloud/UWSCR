@@ -201,7 +201,7 @@ pub fn get_current_pos() -> BuiltInResult<POINT>{
         // };
         GetCursorPos(&mut point)
             .map(|_| point)
-            .map_err(|_| builtin_func_error(UErrorMessage::UnableToGetCursorPosition))
+            .map_err(|_| builtin_func_error_from_message(UErrorMessage::UnableToGetCursorPosition))
     }
     // Ok(point)
 }
