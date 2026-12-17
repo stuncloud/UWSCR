@@ -7,7 +7,7 @@
 <link rel="index" title="索引" href="../genindex.html" /><link rel="search" title="検索" href="../search.html" /><link rel="next" title="GUI" href="gui.html" /><link rel="prev" title="システム関数" href="system.html" />
 
     <meta name="generator" content="sphinx-5.2.3, furo 2022.09.29"/>
-        <title>ファイル操作関数 - UWSCR 1.1.11</title>
+        <title>ファイル操作関数 - UWSCR 1.1.12</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?digest=d81277517bee4d6b0349d71bb2661d4890b5617c" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?digest=30d1aed668e5c3a91c3e3bf6a60b675221979f0e" />
@@ -124,7 +124,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">UWSCR 1.1.11</div></a>
+      <a href="../index.html"><div class="brand">UWSCR 1.1.12</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -147,7 +147,7 @@
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
   
   
-  <span class="sidebar-brand-text">UWSCR 1.1.11</span>
+  <span class="sidebar-brand-text">UWSCR 1.1.12</span>
   
 </a><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder=検索 name="q" aria-label="検索">
@@ -669,7 +669,7 @@ foo   ,    bar   ,  baz
 <h2>CSVファイル<a class="headerlink" href="#csv" title="この見出しへのパーマリンク">#</a></h2>
 <dl class="py function">
 <dt class="sig sig-object py" id="csvopen">
-<span class="sig-name descname"><span class="pre">csvopen</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">CSVパス</span></span></em><span class="optional">[</span>, <em class="sig-param"><span class="n"><span class="pre">ヘッダ有無=FALSE</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">TSVモード=FALSE</span></span></em><span class="optional">]</span><span class="sig-paren">)</span><a class="headerlink" href="#csvopen" title="この定義へのパーマリンク">#</a></dt>
+<span class="sig-name descname"><span class="pre">csvopen</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">CSVパス</span></span></em><span class="optional">[</span>, <em class="sig-param"><span class="n"><span class="pre">ヘッダ有無=FALSE</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">TSVモード=FALSE</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">エンコーディング=F_WRITE</span></span></em><span class="optional">]</span><span class="sig-paren">)</span><a class="headerlink" href="#csvopen" title="この定義へのパーマリンク">#</a></dt>
 <dd><div class="line-block">
 <div class="line">CSVファイルを開く</div>
 </div>
@@ -679,6 +679,40 @@ foo   ,    bar   ,  baz
 <li><p><strong>CSVパス</strong> (<em>文字列</em>) -- CSVファイルのパス</p></li>
 <li><p><strong>ヘッダ有無</strong> (<em>真偽値 省略可</em>) -- 対象CSVファイルにヘッダ行があるかどうか</p></li>
 <li><p><strong>TSVモード</strong> (<em>真偽値または文字 省略可</em>) -- FALSEの場合はカンマ区切り、TRUEにするとタブ文字区切り、または任意のASCII文字</p></li>
+<li><p><strong>エンコーディング</strong> (<em>F_WRITE定数 省略可</em>) -- <p>書き出し時のエンコーディングを以下の定数で指定、デフォルトでは元のファイルのエンコーディングを維持</p>
+<dl class="object">
+<dt class="sig sig-object">
+<span class="sig-name descname"><span class="pre">F_WRITE1</span></span></dt>
+<dd><div class="line-block">
+<div class="line">SJISで書き込む</div>
+</div>
+</dd></dl>
+
+<dl class="object">
+<dt class="sig sig-object">
+<span class="sig-name descname"><span class="pre">F_WRITE8</span></span></dt>
+<dd><div class="line-block">
+<div class="line">UTF-8で書き込む</div>
+</div>
+</dd></dl>
+
+<dl class="object">
+<dt class="sig sig-object">
+<span class="sig-name descname"><span class="pre">F_WRITE8B</span></span></dt>
+<dd><div class="line-block">
+<div class="line">BOM付きUTF-8で書き込む</div>
+</div>
+</dd></dl>
+
+<dl class="object">
+<dt class="sig sig-object">
+<span class="sig-name descname"><span class="pre">F_WRITE16</span></span></dt>
+<dd><div class="line-block">
+<div class="line">UTF-16LEで書き込む</div>
+</div>
+</dd></dl>
+
+</p></li>
 </ul>
 </dd>
 <dt class="field-even">戻り値の型<span class="colon">:</span></dt>

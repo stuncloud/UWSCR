@@ -7,7 +7,7 @@
 <link rel="index" title="索引" href="../genindex.html" /><link rel="search" title="検索" href="../search.html" /><link rel="next" title="ソケット通信" href="socket.html" /><link rel="prev" title="Excel" href="excel.html" />
 
     <meta name="generator" content="sphinx-5.2.3, furo 2022.09.29"/>
-        <title>ウェブ関連 - UWSCR 1.1.11</title>
+        <title>ウェブ関連 - UWSCR 1.1.12</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?digest=d81277517bee4d6b0349d71bb2661d4890b5617c" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?digest=30d1aed668e5c3a91c3e3bf6a60b675221979f0e" />
@@ -124,7 +124,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">UWSCR 1.1.11</div></a>
+      <a href="../index.html"><div class="brand">UWSCR 1.1.12</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -147,7 +147,7 @@
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
   
   
-  <span class="sidebar-brand-text">UWSCR 1.1.11</span>
+  <span class="sidebar-brand-text">UWSCR 1.1.12</span>
   
 </a><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder=検索 name="q" aria-label="検索">
@@ -1683,6 +1683,29 @@
 </dl>
 </dd></dl>
 
+<dl class="py function">
+<dt class="sig sig-object py" id="WebSession">
+<span class="sig-name descname"><span class="pre">WebSession</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#WebSession" title="この定義へのパーマリンク">#</a></dt>
+<dd><div class="line-block">
+<div class="line">空のWebSessionオブジェクトを返します</div>
+<div class="line"><a class="reference internal" href="#web-request"><span class="std std-ref">WebRequestオブジェクト</span></a> の <code class="docutils literal notranslate"><span class="pre">session</span></code> メソッドにこのオブジェクトを渡すことで複数のリクエスト間でセッションを共有できるようになります</div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">戻り値の型<span class="colon">:</span></dt>
+<dd class="field-odd"><p>WebSession</p>
+</dd>
+<dt class="field-even">戻り値<span class="colon">:</span></dt>
+<dd class="field-even"><p>セッション情報を格納するWebSessionオブジェクト</p>
+</dd>
+</dl>
+<div class="warning admonition">
+<p class="admonition-title">等価比較ができません</p>
+<div class="line-block">
+<div class="line"><code class="docutils literal notranslate"><span class="pre">WebSession</span></code> オブジェクト同士の比較はいかなる場合も <code class="docutils literal notranslate"><span class="pre">FALSE</span></code> を返します (制限事項)</div>
+</div>
+</div>
+</dd></dl>
+
 <section id="webrequest">
 <span id="web-request"></span><h3>WebRequestオブジェクト<a class="headerlink" href="#webrequest" title="この見出しへのパーマリンク">#</a></h3>
 <div class="line-block">
@@ -1806,6 +1829,46 @@
 <dl class="field-list simple">
 <dt class="field-odd">パラメータ<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>トークン</strong> (<em>文字列</em>) -- 認証トークン</p>
+</dd>
+<dt class="field-even">戻り値の型<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="#web-request"><span class="std std-ref">WebRequestオブジェクト</span></a></p>
+</dd>
+<dt class="field-odd">戻り値<span class="colon">:</span></dt>
+<dd class="field-odd"><p>更新された <a class="reference internal" href="#web-request"><span class="std std-ref">WebRequestオブジェクト</span></a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="WebRequest.session">
+<span class="sig-name descname"><span class="pre">session</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">session</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#WebRequest.session" title="この定義へのパーマリンク">#</a></dt>
+<dd><div class="line-block">
+<div class="line">セッション情報を格納するWebSessionオブジェクトを追加します</div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">パラメータ<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>session</strong> (<em>WebSession</em>) -- WebSessionオブジェクト</p>
+</dd>
+<dt class="field-even">戻り値の型<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="#web-request"><span class="std std-ref">WebRequestオブジェクト</span></a></p>
+</dd>
+<dt class="field-odd">戻り値<span class="colon">:</span></dt>
+<dd class="field-odd"><p>更新された <a class="reference internal" href="#web-request"><span class="std std-ref">WebRequestオブジェクト</span></a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="WebRequest.redirect">
+<span class="sig-name descname"><span class="pre">redirect</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">回数</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#WebRequest.redirect" title="この定義へのパーマリンク">#</a></dt>
+<dd><div class="line-block">
+<div class="line">リダイレクトループ時の最大数を指定</div>
+<div class="line">FALSEならリダイレクトしない</div>
+<div class="line">未指定時は既定値</div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">パラメータ<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>回数</strong> (<em>数値またはFALSE</em>) -- リダイレクト最大回数 (1以上)</p>
 </dd>
 <dt class="field-even">戻り値の型<span class="colon">:</span></dt>
 <dd class="field-even"><p><a class="reference internal" href="#web-request"><span class="std std-ref">WebRequestオブジェクト</span></a></p>
@@ -2414,6 +2477,7 @@
 <li><a class="reference internal" href="#http">HTTPリクエスト</a><ul>
 <li><a class="reference internal" href="#Webrequest"><code class="docutils literal notranslate"><span class="pre">Webrequest()</span></code></a></li>
 <li><a class="reference internal" href="#WebRequestBuilder"><code class="docutils literal notranslate"><span class="pre">WebRequestBuilder()</span></code></a></li>
+<li><a class="reference internal" href="#WebSession"><code class="docutils literal notranslate"><span class="pre">WebSession()</span></code></a></li>
 <li><a class="reference internal" href="#webrequest">WebRequestオブジェクト</a><ul>
 <li><a class="reference internal" href="#WebRequest"><code class="docutils literal notranslate"><span class="pre">WebRequest</span></code></a><ul>
 <li><a class="reference internal" href="#WebRequest.useragent"><code class="docutils literal notranslate"><span class="pre">WebRequest.useragent()</span></code></a></li>
@@ -2422,6 +2486,8 @@
 <li><a class="reference internal" href="#WebRequest.body"><code class="docutils literal notranslate"><span class="pre">WebRequest.body()</span></code></a></li>
 <li><a class="reference internal" href="#WebRequest.basic"><code class="docutils literal notranslate"><span class="pre">WebRequest.basic()</span></code></a></li>
 <li><a class="reference internal" href="#WebRequest.bearer"><code class="docutils literal notranslate"><span class="pre">WebRequest.bearer()</span></code></a></li>
+<li><a class="reference internal" href="#WebRequest.session"><code class="docutils literal notranslate"><span class="pre">WebRequest.session()</span></code></a></li>
+<li><a class="reference internal" href="#WebRequest.redirect"><code class="docutils literal notranslate"><span class="pre">WebRequest.redirect()</span></code></a></li>
 <li><a class="reference internal" href="#WebRequest.get"><code class="docutils literal notranslate"><span class="pre">WebRequest.get()</span></code></a></li>
 <li><a class="reference internal" href="#WebRequest.put"><code class="docutils literal notranslate"><span class="pre">WebRequest.put()</span></code></a></li>
 <li><a class="reference internal" href="#WebRequest.post"><code class="docutils literal notranslate"><span class="pre">WebRequest.post()</span></code></a></li>
