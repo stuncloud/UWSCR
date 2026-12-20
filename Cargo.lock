@@ -938,7 +938,7 @@ checksum = "a5d9305ccc6942a704f4335694ecd3de2ea531b114ac2d51f5f843750787a92f"
 
 [[package]]
 name = "evaluator"
-version = "1.1.11"
+version = "1.1.12"
 dependencies = [
  "base64 0.21.7",
  "chrono",
@@ -1077,7 +1077,7 @@ checksum = "42703706b716c37f96a77aea830392ad231f44c9e9a67872fa5548707e11b11c"
 
 [[package]]
 name = "func_desc"
-version = "1.1.11"
+version = "1.1.12"
 dependencies = [
  "proc-macro2 1.0.95",
  "quote 1.0.35",
@@ -1086,7 +1086,7 @@ dependencies = [
 
 [[package]]
 name = "func_desc_macro"
-version = "1.1.11"
+version = "1.1.12"
 dependencies = [
  "func_desc",
  "proc-macro2 1.0.95",
@@ -1878,7 +1878,7 @@ dependencies = [
 
 [[package]]
 name = "language_server"
-version = "1.1.11"
+version = "1.1.12"
 dependencies = [
  "evaluator",
  "indexmap",
@@ -2485,7 +2485,7 @@ dependencies = [
 
 [[package]]
 name = "parser"
-version = "1.1.11"
+version = "1.1.12"
 dependencies = [
  "bincode",
  "itertools 0.14.0",
@@ -4367,7 +4367,7 @@ checksum = "711b9620af191e0cdc7468a8d14e709c3dcdb115b36f838e601583af800a370a"
 
 [[package]]
 name = "util"
-version = "1.1.11"
+version = "1.1.12"
 dependencies = [
  "chrono",
  "encoding_rs",
@@ -4381,7 +4381,7 @@ dependencies = [
 
 [[package]]
 name = "uwscr"
-version = "1.1.11"
+version = "1.1.12"
 dependencies = [
  "clap",
  "evaluator",

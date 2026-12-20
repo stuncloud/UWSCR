@@ -4718,11 +4718,11 @@ print 3 <= 5
                                 Box::new(Expression::Infix(
                                     Infix::Plus,
                                     Box::new(Expression::Literal(Literal::Num(1_f64))),
-                                    Box::new(Expression::Infix(
+                                    Box::new(Expression::Group(Expression::Infix(
                                         Infix::Plus,
                                         Box::new(Expression::Literal(Literal::Num(2_f64))),
                                         Box::new(Expression::Literal(Literal::Num(3_f64))),
-                                    )),
+                                    ).into())),
                                 )),
                                 Box::new(Expression::Literal(Literal::Num(4_f64))),
                             )
@@ -4737,11 +4737,11 @@ print 3 <= 5
                         Statement::Print(
                             Expression::Infix(
                                 Infix::Multiply,
-                                Box::new(Expression::Infix(
+                                Box::new(Expression::Group(Expression::Infix(
                                     Infix::Plus,
                                     Box::new(Expression::Literal(Literal::Num(5_f64))),
                                     Box::new(Expression::Literal(Literal::Num(5_f64))),
-                                )),
+                                ).into())),
                                 Box::new(Expression::Literal(Literal::Num(2_f64))),
                             )
                         ), 1
@@ -4756,11 +4756,11 @@ print 3 <= 5
                             Expression::Infix(
                                 Infix::Divide,
                                 Box::new(Expression::Literal(Literal::Num(2_f64))),
-                                Box::new(Expression::Infix(
+                                Box::new(Expression::Group(Expression::Infix(
                                     Infix::Plus,
                                     Box::new(Expression::Literal(Literal::Num(5_f64))),
                                     Box::new(Expression::Literal(Literal::Num(5_f64))),
-                                )),
+                                ).into())),
                             )
                         ), 1
                     )
@@ -4772,11 +4772,11 @@ print 3 <= 5
                     StatementWithRow::new_expected(
                         Statement::Print(Expression::Prefix(
                             Prefix::Minus,
-                            Box::new(Expression::Infix(
+                            Box::new(Expression::Group(Expression::Infix(
                                 Infix::Plus,
                                 Box::new(Expression::Literal(Literal::Num(5_f64))),
                                 Box::new(Expression::Literal(Literal::Num(5_f64))),
-                            ))
+                            ).into())),
                         )), 1
                     )
                 ]
@@ -4787,11 +4787,11 @@ print 3 <= 5
                     StatementWithRow::new_expected(
                         Statement::Print(Expression::Prefix(
                             Prefix::Not,
-                            Box::new(Expression::Infix(
+                            Box::new(Expression::Group(Expression::Infix(
                                 Infix::Equal,
                                 Box::new(Expression::Literal(Literal::Num(5_f64))),
                                 Box::new(Expression::Literal(Literal::Num(5_f64))),
-                            ))
+                            ).into())),
                         )), 1
                     )
                 ]
@@ -4979,11 +4979,11 @@ print 3 <= 5
                                 )),
                                 Box::new(Expression::Literal(Literal::Num(2_f64))),
                             )),
-                            Box::new(Expression::Infix(
+                            Box::new(Expression::Group(Expression::Infix(
                                 Infix::Or,
                                 Box::new(Expression::Literal(Literal::Num(2_f64))),
                                 Box::new(Expression::Literal(Literal::Num(4_f64))),
-                            )),
+                            ).into())),
                         )), 1
                     )
                 ]
@@ -5314,16 +5314,16 @@ wend
                 Statement::While(
                     Expression::Infix(
                         Infix::And,
-                        Box::new(Expression::Infix(
+                        Box::new(Expression::Group(Expression::Infix(
                             Infix::Equal,
                             Box::new(Expression::Identifier(Identifier(String::from("a")))),
                             Box::new(Expression::Identifier(Identifier(String::from("b")))),
-                        )),
-                        Box::new(Expression::Infix(
+                        ).into())),
+                        Box::new(Expression::Group(Expression::Infix(
                             Infix::GreaterThanEqual,
                             Box::new(Expression::Identifier(Identifier(String::from("c")))),
                             Box::new(Expression::Identifier(Identifier(String::from("d")))),
-                        )),
+                        ).into())),
                     ),
                     vec![
                         StatementWithRow::new_expected(
@@ -5351,16 +5351,16 @@ until (a == b) and (c >= d)
                 Statement::Repeat(
                     Box::new(StatementWithRow::new_expected(Statement::Expression(Expression::Infix(
                         Infix::And,
-                        Box::new(Expression::Infix(
+                        Box::new(Expression::Group(Expression::Infix(
                             Infix::Equal,
                             Box::new(Expression::Identifier(Identifier(String::from("a")))),
                             Box::new(Expression::Identifier(Identifier(String::from("b")))),
-                        )),
-                        Box::new(Expression::Infix(
+                        ).into())),
+                        Box::new(Expression::Group(Expression::Infix(
                             Infix::GreaterThanEqual,
                             Box::new(Expression::Identifier(Identifier(String::from("c")))),
                             Box::new(Expression::Identifier(Identifier(String::from("d")))),
-                        )),
+                        ).into())),
                     )), 4)),
                     vec![
                         StatementWithRow::new_expected(

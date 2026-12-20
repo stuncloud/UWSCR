@@ -1020,7 +1020,7 @@ HTTPリクエスト
 .. function:: WebSession()
 
     | 空のWebSessionオブジェクトを返します
-    | :ref:`WebRequest` の ``session`` メソッドにこのオブジェクトを渡すことで複数のリクエスト間でセッションを共有できるようになります
+    | :ref:`web_request` の ``session`` メソッドにこのオブジェクトを渡すことで複数のリクエスト間でセッションを共有できるようになります
 
     :rtype: WebSession
     :return: セッション情報を格納するWebSessionオブジェクト
