@@ -53,6 +53,18 @@ Rustのインストール
          stable-x86_64-pc-windows-msvc (default)
          rustc 1.62.0 (a8314ef7d 2022-06-27)
 
+NASM
+^^^^
+
+依存crateである`reqwest`のビルドに必要
+
+.. code:: powershell
+
+    winget install --id NASM.NASM
+
+その後 ``%PATH%`` に以下を追加
+
+- ``$env:LOCALAPPDATA\bin\NASM``
 
 OpenCV
 ^^^^^^

@@ -276,6 +276,17 @@ rustc 1.62.0 (a8314ef7d 2022-06-27)
 </li>
 </ol>
 </section>
+<section id="nasm">
+<h4>NASM<a class="headerlink" href="#nasm" title="この見出しへのパーマリンク">#</a></h4>
+<p>依存crateである`reqwest`のビルドに必要</p>
+<div class="highlight-powershell notranslate"><div class="highlight"><pre><span></span><span class="n">winget</span> <span class="n">install</span> <span class="p">-</span><span class="n">-id</span> <span class="n">NASM</span><span class="p">.</span><span class="n">NASM</span>
+</pre></div>
+</div>
+<p>その後 <code class="docutils literal notranslate"><span class="pre">%PATH%</span></code> に以下を追加</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">$env:LOCALAPPDATA\bin\NASM</span></code></p></li>
+</ul>
+</section>
 <section id="opencv">
 <h4>OpenCV<a class="headerlink" href="#opencv" title="この見出しへのパーマリンク">#</a></h4>
 <div class="line-block">
@@ -769,6 +780,7 @@ msbuild -p:Configuration=Release;Platform=Win32;CodePage=65001 INSTALL.vcxproj
 <li><a class="reference internal" href="#rust">Rust開発環境の準備</a><ul>
 <li><a class="reference internal" href="#visual-c-build-tools">Visual C++ Build Tools のインストール</a></li>
 <li><a class="reference internal" href="#id2">Rustのインストール</a></li>
+<li><a class="reference internal" href="#nasm">NASM</a></li>
 <li><a class="reference internal" href="#opencv">OpenCV</a><ul>
 <li><a class="reference internal" href="#install-opencv">OpenCVのインストール</a></li>
 <li><a class="reference internal" href="#build-opencv">OpenCVのビルド</a><ul>
