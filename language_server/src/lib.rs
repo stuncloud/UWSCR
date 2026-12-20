@@ -2,7 +2,6 @@ mod completion;
 mod semantic_token;
 
 use semantic_token::SemanticTokenParser;
-use completion::get_snippets;
 
 use tower_lsp::{
     jsonrpc::{self, Result},
@@ -16,11 +15,13 @@ use tokio::sync::RwLock;
 use std::collections::HashMap;
 
 use evaluator::error::UError;
-use evaluator::builtins::{get_builtin_names, BuiltinName, BuiltinNameDesc};
+use evaluator::builtins::{get_builtin_names, BuiltinName};
 use parser::Parser;
 use parser::ast::*;
 use parser::error::ParseError;
 use parser::lexer::{self, Lexer};
+
+use crate::completion::UCompletionItems;
 
 pub struct UwscrLanguageServer;
 
@@ -63,12 +64,6 @@ impl From<BackendError> for jsonrpc::Error {
     }
 }
 
-// impl std::fmt::Display for Lexer {
-//     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-//         write!(f, "{:#?}", self.lines)
-//     }
-// }
-
 #[derive(Debug)]
 struct FileCache {
     contents: HashMap<Url, String>,
@@ -97,127 +92,21 @@ struct ProgramAndDiagnostics {
     diagnostics: Vec<Diagnostic>,
 }
 
-fn new_completion_item(kind: CompletionItemKind, detail: String, insert_text: String, label: String, label_detail: Option<String>, label_desc: Option<String>, document: Option<String>) -> CompletionItem {
-    CompletionItem {
-        label,
-        label_details: Some(CompletionItemLabelDetails {
-            detail: label_detail,
-            description: label_desc,
-        }),
-        kind: Some(kind),
-        detail: Some(detail),
-        documentation: document.map(|doc| Documentation::MarkupContent(MarkupContent {
-            kind: MarkupKind::Markdown,
-            value: doc,
-        })),
-        deprecated: None,
-        preselect: None,
-        sort_text: None,
-        filter_text: None,
-        insert_text: Some(insert_text),
-        insert_text_format: Some(InsertTextFormat::SNIPPET),
-        insert_text_mode: None,
-        text_edit: None,
-        additional_text_edits: None,
-        command: None,
-        commit_characters: None,
-        data: None,
-        tags: None,
-    }
-}
-struct BuiltinNameWrapper<'a>(&'a BuiltinName);
-
-impl From<BuiltinNameWrapper<'_>> for Vec<CompletionItem> {
-    fn from(wrapper: BuiltinNameWrapper) -> Self {
-        let name = wrapper.0.name();
-        match wrapper.0.desc() {
-            Some(desc) => match desc {
-                BuiltinNameDesc::Function(desc) => {
-                    let label = name.to_ascii_lowercase();
-                    // let pos = label.len() as u32 + 1;
-                    match &desc.args {
-                        Some(args) => {
-                            args.as_params_and_document().into_iter()
-                                .map(|pd| {
-                                    new_completion_item(
-                                        CompletionItemKind::FUNCTION,
-                                        desc.desc.clone(),
-                                        format!("{label}({})", pd.snippet_params),
-                                        label.clone(),
-                                        Some(format!("({})", pd.params)),
-                                        pd.label_desc,
-                                        Some(pd.document)
-                                    )
-                                })
-                                .collect()
-                        },
-                        None => {
-                            let item = new_completion_item(
-                                CompletionItemKind::FUNCTION,
-                                desc.desc.clone(),
-                                label.clone(),
-                                label,
-                                Some("()".into()),
-                                None,
-                                None
-                            );
-                            vec![item]
-                        },
-                    }
-                },
-                BuiltinNameDesc::Const(desc) => {
-                    let label = name.to_ascii_uppercase();
-                    let item = new_completion_item(
-                        CompletionItemKind::CONSTANT,
-                        desc.to_string(),
-                        label.clone(),
-                        label,
-                        None,
-                        None,
-                        None
-                    );
-                    vec![item]
-                },
-            },
-            None => {
-                let label = name.to_ascii_uppercase();
-                let detail = label.clone();
-                let item = new_completion_item(
-                    CompletionItemKind::CONSTANT,
-                    detail,
-                    label.clone(),
-                    label,
-                    None,
-                    None,
-                    None
-                );
-                vec![item]
-            },
-        }
-    }
-}
 
 // #[derive(Debug)]
 struct Backend {
     client: Client,
     cache: RwLock<FileCache>,
-    builtins: Vec<BuiltinName>,
-    completion_items: Vec<CompletionItem>,
+    completion_items: RwLock<UCompletionItems>,
+    builtins: RwLock<Vec<BuiltinName>>,
 }
 impl Backend {
     fn new(client: Client) -> Self {
-        let builtins = get_builtin_names();
-        let mut completion_items: Vec<CompletionItem> = builtins.iter()
-            .filter(|name| name.is_visible())
-            .flat_map(|name| Vec::<CompletionItem>::from(BuiltinNameWrapper(name)))
-            .collect();
-        let mut snippets = get_snippets();
-        completion_items.append(&mut snippets);
         Self {
             client,
             cache: RwLock::new(FileCache::new()),
-            builtins,
-            completion_items,
+            completion_items: RwLock::new(UCompletionItems::new()),
+            builtins: RwLock::new(get_builtin_names()),
         }
     }
     fn get_script(&self, uri: &Url) -> BackendResult<String> {
@@ -233,8 +122,9 @@ impl Backend {
         let cache = self.cache.read().await;
         cache.get(uri)
     }
-    fn get_builtin_names(&self) -> Vec<String> {
-        self.builtins.iter().map(|name| name.name().clone()).collect()
+    async fn get_builtin_names(&self) -> Vec<String> {
+        let bi = self.builtins.read().await;
+        bi.iter().map(|bi| bi.name()).cloned().collect()
     }
     async fn parse(&self, uri: &Url) -> BackendResult<ProgramAndDiagnostics> {
         let script_path = uri.to_file_path().unwrap_or_default();
@@ -242,7 +132,7 @@ impl Backend {
         let script = self.get_script(uri)?;
 
         let lexer = Lexer::new(&script);
-        let builtin_names = self.get_builtin_names();
+        let builtin_names = self.get_builtin_names().await;
         let parser = Parser::new_diagnostics_parser(lexer, script_path, builtin_names);
 
         self.insert_script(uri.clone(), script).await;
@@ -250,6 +140,7 @@ impl Backend {
         let (program, errors) = block_in_place(move || {
             parser.parse_to_program_and_errors()
         });
+        self.update_completion_items(&program, uri).await;
         let diagnostics = errors.into_iter()
             .filter_map(|e| {
                 // ファイル名が一致した場合のみDiagnosticを返す
@@ -258,6 +149,12 @@ impl Backend {
             .collect();
         let result = ProgramAndDiagnostics { program, diagnostics };
         Ok(result)
+    }
+    async fn update_completion_items(&self, program: &Program, url: &Url) {
+        let mut items = self.completion_items.write().await;
+        block_in_place(|| {
+            items.push(url, program);
+        });
     }
     async fn get_diagnostics(&self, uri: &Url) -> BackendResult<Vec<Diagnostic>> {
         let diagnostics = self.parse(uri).await?.diagnostics;
@@ -372,8 +269,12 @@ impl LanguageServer for Backend {
         self.insert_script(uri, script).await;
     }
 
-    async fn completion(&self, _: CompletionParams) -> Result<Option<CompletionResponse>> {
-        let response = CompletionResponse::Array(self.completion_items.clone());
+    async fn completion(&self, params: CompletionParams) -> Result<Option<CompletionResponse>> {
+        let items = self.completion_items.read().await;
+        let row = params.text_document_position.position.line as _;
+        let url = &params.text_document_position.text_document.uri;
+        let items = items.items(url, row);
+        let response = CompletionResponse::Array(items);
         Ok(Some(response))
     }
     async fn semantic_tokens_full(&self, params: SemanticTokensParams) -> Result<Option<SemanticTokensResult>> {
@@ -381,7 +282,8 @@ impl LanguageServer for Backend {
         if let Some(script) = self.get_cache(uri).await {
             let lexer = Lexer::new(&script);
             let parser = SemanticTokenParser::new(lexer);
-            let data = parser.parse(&self.builtins);
+            let builtins = self.builtins.read().await;
+            let data = parser.parse(&builtins);
             // self.log_info(format!("{:?}", infos)).await;
             // self.log_info(format!("{:?}", data)).await;
             let result = SemanticTokensResult::Tokens(SemanticTokens { result_id: None, data });

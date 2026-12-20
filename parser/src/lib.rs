@@ -574,7 +574,7 @@ impl Parser {
                         if self.builder.is_in_module_member_definition() {
                             match &statement.statement {
                                 // 関数定義はメンバに加える
-                                Statement::Function { name:_, params:_, body:_, is_proc:_, is_async:_ } => {
+                                Statement::Function { name:_, params:_, body:_, is_proc:_, is_async:_, fend_row:_ } => {
                                     self.builder.push_def(statement);
                                 },
                                 _ => {
@@ -2450,10 +2450,9 @@ impl Parser {
             },
             Token::Period => {
                 let e = self.parse_with_dot_expression();
-                if state.is_start_of_line() && e.is_some() {
-                    if let Some(e) = self.parse_assignment(e.clone().unwrap(), start) {
-                        return Some(e);
-                    }
+                if state.is_start_of_line() && e.is_some()
+                && let Some(e) = self.parse_assignment(e.clone().unwrap(), start) {
+                    return Some(e);
                 }
                 e?
             },
@@ -3030,7 +3029,7 @@ impl Parser {
         if ! self.bump_to_next_expected_token(Token::Rparen)? {
             None
         } else {
-            expression
+            expression.map(Box::new).map(Expression::Group)
         }
     }
 
@@ -3195,8 +3194,9 @@ impl Parser {
         if ! self.is_current_closing_token_expected(BlockEnd::Fend) {
             return None;
         }
+        let fend_row = self.current_token_pos().row;
 
-        Some(Statement::Function{name, params, body, is_proc, is_async})
+        Some(Statement::Function{name, params, body, is_proc, is_async, fend_row})
     }
 
 
@@ -3216,7 +3216,7 @@ impl Parser {
 
         let has_constructor = members.iter()
             .any(|s| {
-                if let Statement::Function { name, params:_, body:_, is_proc: true, is_async:_ } = &s.statement {
+                if let Statement::Function { name, params:_, body:_, is_proc: true, is_async:_, fend_row:_ } = &s.statement {
                     name.0.eq_ignore_ascii_case(&identifier.0)
                 } else {
                     false
@@ -4718,11 +4718,11 @@ print 3 <= 5
                                 Box::new(Expression::Infix(
                                     Infix::Plus,
                                     Box::new(Expression::Literal(Literal::Num(1_f64))),
-                                    Box::new(Expression::Infix(
+                                    Box::new(Expression::Group(Expression::Infix(
                                         Infix::Plus,
                                         Box::new(Expression::Literal(Literal::Num(2_f64))),
                                         Box::new(Expression::Literal(Literal::Num(3_f64))),
-                                    )),
+                                    ).into())),
                                 )),
                                 Box::new(Expression::Literal(Literal::Num(4_f64))),
                             )
@@ -4737,11 +4737,11 @@ print 3 <= 5
                         Statement::Print(
                             Expression::Infix(
                                 Infix::Multiply,
-                                Box::new(Expression::Infix(
+                                Box::new(Expression::Group(Expression::Infix(
                                     Infix::Plus,
                                     Box::new(Expression::Literal(Literal::Num(5_f64))),
                                     Box::new(Expression::Literal(Literal::Num(5_f64))),
-                                )),
+                                ).into())),
                                 Box::new(Expression::Literal(Literal::Num(2_f64))),
                             )
                         ), 1
@@ -4756,11 +4756,11 @@ print 3 <= 5
                             Expression::Infix(
                                 Infix::Divide,
                                 Box::new(Expression::Literal(Literal::Num(2_f64))),
-                                Box::new(Expression::Infix(
+                                Box::new(Expression::Group(Expression::Infix(
                                     Infix::Plus,
                                     Box::new(Expression::Literal(Literal::Num(5_f64))),
                                     Box::new(Expression::Literal(Literal::Num(5_f64))),
-                                )),
+                                ).into())),
                             )
                         ), 1
                     )
@@ -4772,11 +4772,11 @@ print 3 <= 5
                     StatementWithRow::new_expected(
                         Statement::Print(Expression::Prefix(
                             Prefix::Minus,
-                            Box::new(Expression::Infix(
+                            Box::new(Expression::Group(Expression::Infix(
                                 Infix::Plus,
                                 Box::new(Expression::Literal(Literal::Num(5_f64))),
                                 Box::new(Expression::Literal(Literal::Num(5_f64))),
-                            ))
+                            ).into())),
                         )), 1
                     )
                 ]
@@ -4787,11 +4787,11 @@ print 3 <= 5
                     StatementWithRow::new_expected(
                         Statement::Print(Expression::Prefix(
                             Prefix::Not,
-                            Box::new(Expression::Infix(
+                            Box::new(Expression::Group(Expression::Infix(
                                 Infix::Equal,
                                 Box::new(Expression::Literal(Literal::Num(5_f64))),
                                 Box::new(Expression::Literal(Literal::Num(5_f64))),
-                            ))
+                            ).into())),
                         )), 1
                     )
                 ]
@@ -4979,11 +4979,11 @@ print 3 <= 5
                                 )),
                                 Box::new(Expression::Literal(Literal::Num(2_f64))),
                             )),
-                            Box::new(Expression::Infix(
+                            Box::new(Expression::Group(Expression::Infix(
                                 Infix::Or,
                                 Box::new(Expression::Literal(Literal::Num(2_f64))),
                                 Box::new(Expression::Literal(Literal::Num(4_f64))),
-                            )),
+                            ).into())),
                         )), 1
                     )
                 ]
@@ -5314,16 +5314,16 @@ wend
                 Statement::While(
                     Expression::Infix(
                         Infix::And,
-                        Box::new(Expression::Infix(
+                        Box::new(Expression::Group(Expression::Infix(
                             Infix::Equal,
                             Box::new(Expression::Identifier(Identifier(String::from("a")))),
                             Box::new(Expression::Identifier(Identifier(String::from("b")))),
-                        )),
-                        Box::new(Expression::Infix(
+                        ).into())),
+                        Box::new(Expression::Group(Expression::Infix(
                             Infix::GreaterThanEqual,
                             Box::new(Expression::Identifier(Identifier(String::from("c")))),
                             Box::new(Expression::Identifier(Identifier(String::from("d")))),
-                        )),
+                        ).into())),
                     ),
                     vec![
                         StatementWithRow::new_expected(
@@ -5351,16 +5351,16 @@ until (a == b) and (c >= d)
                 Statement::Repeat(
                     Box::new(StatementWithRow::new_expected(Statement::Expression(Expression::Infix(
                         Infix::And,
-                        Box::new(Expression::Infix(
+                        Box::new(Expression::Group(Expression::Infix(
                             Infix::Equal,
                             Box::new(Expression::Identifier(Identifier(String::from("a")))),
                             Box::new(Expression::Identifier(Identifier(String::from("b")))),
-                        )),
-                        Box::new(Expression::Infix(
+                        ).into())),
+                        Box::new(Expression::Group(Expression::Infix(
                             Infix::GreaterThanEqual,
                             Box::new(Expression::Identifier(Identifier(String::from("c")))),
                             Box::new(Expression::Identifier(Identifier(String::from("d")))),
-                        )),
+                        ).into())),
                     )), 4)),
                     vec![
                         StatementWithRow::new_expected(
@@ -5687,7 +5687,8 @@ fend
                                 )
                             ],
                             is_proc: false,
-                            is_async: false
+                            is_async: false,
+                            fend_row: 4,
                         }, 2
                     )
                 ]
@@ -5711,6 +5712,7 @@ fend
                             body: vec![],
                             is_proc: true,
                             is_async: false,
+                            fend_row: 3,
                         }, 2
                     )
                 ]
@@ -5733,6 +5735,7 @@ fend
                             body: vec![],
                             is_proc: true,
                             is_async: false,
+                            fend_row: 3,
                         }, 2
                     )
                 ]
@@ -5754,6 +5757,7 @@ fend
                             body: vec![],
                             is_proc: true,
                             is_async: false,
+                            fend_row: 3,
                         }, 2
                     )
                 ]
@@ -5796,6 +5800,7 @@ fend
                             ],
                             is_proc: false,
                             is_async: false,
+                            fend_row: 6,
                         }, 4
                     ),
                 ],
@@ -6318,6 +6323,7 @@ public p3 = 1
                     body: vec![],
                     is_proc: false,
                     is_async: false,
+                    fend_row: 10,
                 }, 9
             ),
             StatementWithRow::new_expected(
@@ -6327,6 +6333,7 @@ public p3 = 1
                     body: vec![],
                     is_proc: true,
                     is_async: false,
+                    fend_row: 12,
                 }, 11
             ),
             StatementWithRow::new_expected(
@@ -6336,6 +6343,7 @@ public p3 = 1
                     body: vec![],
                     is_proc: false,
                     is_async: false,
+                    fend_row: 14,
                 }, 13
             ),
         ];
@@ -6412,6 +6420,7 @@ endmodule
                                 ],
                                 is_proc: true,
                                 is_async: false,
+                                fend_row: 9,
                             }, 7
                         ),
                         StatementWithRow::new_expected(
@@ -6441,6 +6450,7 @@ endmodule
                                 ],
                                 is_proc: false,
                                 is_async: false,
+                                fend_row: 13,
                             }, 11
                         ),
                         StatementWithRow::new_expected(
@@ -6525,7 +6535,8 @@ fend
                     ],
                     body: vec![],
                     is_proc: false,
-                    is_async: false
+                    is_async: false,
+                    fend_row: 3,
                 },
                 2
             )
@@ -6608,7 +6619,8 @@ fend
                             ],
                             body: vec![],
                             is_proc: false,
-                            is_async: false
+                            is_async: false,
+                            fend_row: 7,
                         },
                         2
                     )

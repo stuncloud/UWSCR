@@ -300,13 +300,31 @@
 CSVファイル
 -----------
 
-.. function:: csvopen(CSVパス, [ヘッダ有無=FALSE, TSVモード=FALSE])
+.. function:: csvopen(CSVパス, [ヘッダ有無=FALSE, TSVモード=FALSE, エンコーディング=F_WRITE])
 
     | CSVファイルを開く
 
     :param 文字列 CSVパス: CSVファイルのパス
     :param 真偽値 省略可 ヘッダ有無: 対象CSVファイルにヘッダ行があるかどうか
     :param 真偽値または文字 省略可 TSVモード: FALSEの場合はカンマ区切り、TRUEにするとタブ文字区切り、または任意のASCII文字
+    :param F_WRITE定数 省略可 エンコーディング: 書き出し時のエンコーディングを以下の定数で指定、デフォルトでは元のファイルのエンコーディングを維持
+
+        .. object:: F_WRITE1
+
+            | SJISで書き込む
+
+        .. object:: F_WRITE8
+
+            | UTF-8で書き込む
+
+        .. object:: F_WRITE8B
+
+            | BOM付きUTF-8で書き込む
+
+        .. object:: F_WRITE16
+
+            | UTF-16LEで書き込む
+
     :rtype: CSVオブジェクト
     :return: CSVファイルを示すオブジェクト、各種csv関数で利用される
 

@@ -104,4 +104,21 @@ impl HashTbl {
     pub fn clear(&mut self) {
         self.map.clear();
     }
+
+    /// WebResponse::headerに値を追加する
+    pub fn insert_response_header(&mut self, header: impl ToString, value: impl Into<Object>) {
+        let key = header.to_string();
+        let key = if self.casecare { key } else { key.to_ascii_uppercase() };
+        let value = value.into();
+        if let Some(obj) = self.map.get_mut(&key) {
+            if let Object::Array(arr) = obj {
+                arr.push(value);
+            } else {
+                let arr = vec![obj.clone(), value];
+                *obj = Object::Array(arr);
+            }
+        } else {
+            self.map.insert(key, value);
+        }
+    }
 }

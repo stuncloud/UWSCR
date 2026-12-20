@@ -284,3 +284,11 @@ pub enum This {
     Module(Module),
     Class(ClassInstance),
 }
+impl std::fmt::Debug for This {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Module(arg0) => write!(f, "module: {}", arg0.name()),
+            Self::Class(arg0) => write!(f, "ins: {}", arg0.name()),
+        }
+    }
+}

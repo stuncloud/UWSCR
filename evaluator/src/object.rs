@@ -23,7 +23,7 @@ pub use self::fopen::*;
 pub use self::class::ClassInstance;
 pub use variant::Variant;
 use browser::{BrowserBuilder, Browser, TabWindow, RemoteObject};
-pub use web::{WebRequest, WebResponse, HtmlNode};
+pub use web::{WebRequest, WebResponse, HtmlNode, WebSession};
 pub use comobject::{ComObject, ComError, ComArg, Unknown, Excel, ExcelOpenFlag, ObjectTitle, VariantExt, SAVec};
 use crate::builtins::socket::USocket;
 
@@ -119,6 +119,8 @@ pub enum Object {
     ColorFound(ColorFound),
     /// ネットワーク系オブジェクト
     Socket(USocket),
+    /// WebRequestで使うセッション情報オブジェクト
+    WebSession(WebSession),
 }
 impl std::fmt::Debug for Object {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -165,7 +167,7 @@ impl std::fmt::Debug for Object {
             Object::WebRequest(arg0) => f.debug_tuple("WebRequest").field(arg0).finish(),
             Object::WebResponse(arg0) => f.debug_tuple("WebResponse").field(arg0).finish(),
             Object::HtmlNode(arg0) => f.debug_tuple("HtmlNode").field(arg0).finish(),
-            Object::MemberCaller(_, _) => todo!(),
+            Object::MemberCaller(left, right) => write!(f, "{left}.{right}"),
             Object::ComObject(arg0) => f.debug_tuple("ComObject").field(arg0).finish(),
             Object::Unknown(arg0) => f.debug_tuple("Unknown").field(arg0).finish(),
             Object::Variant(arg0) => f.debug_tuple("Variant").field(arg0).finish(),
@@ -178,6 +180,7 @@ impl std::fmt::Debug for Object {
             #[cfg(feature="chkimg")]
             Object::ColorFound(arg0) => f.debug_tuple("ColorFound").field(arg0).finish(),
             Object::Socket(arg0) => write!(f, "{arg0:?}"),
+            Object::WebSession(arg0) => write!(f, "{arg0:?}"),
         }
     }
 }
@@ -311,6 +314,7 @@ impl fmt::Display for Object {
             #[cfg(feature="chkimg")]
             Object::ColorFound(found) => write!(f, "{found}"),
             Object::Socket(nw) => write!(f, "{nw}"),
+            Object::WebSession(nw) => write!(f, "WebSession"),
         }
     }
 }
@@ -478,6 +482,9 @@ impl PartialEq for Object {
             Object::Socket(nw1) => {
                 if let Object::Socket(nw2) = other { nw1 == nw2 } else {false}
             }
+            Object::WebSession(nw1) => {
+                if let Object::WebSession(nw2) = other { nw1 == nw2 } else {false}
+            }
         }
     }
 }
@@ -542,6 +549,7 @@ impl Object {
                 USocket::Udp(_) => ObjectType::TYPE_SOCKET_UDP,
                 USocket::WebSocket(_) => ObjectType::TYPE_SOCKET_WEBSOCKET,
             }
+            Object::WebSession(_) => ObjectType::TYPE_WEB_SESSION,
 
             Object::EmptyParam |
             Object::DynamicVar(_) |
@@ -573,6 +581,7 @@ impl Object {
             Object::SafeArray(sa) => sa.len(),
             Object::HtmlNode(node) => return node.len(),
 
+            Object::WebSession(_) |
             Object::Socket(_) |
             Object::AnonFunc(_) |
             Object::Function(_) |
@@ -797,24 +806,6 @@ impl From<usize> for Object {
         Object::Num(val as f64)
     }
 }
-impl From<Option<String>> for Object {
-    fn from(val: Option<String>) -> Self {
-        if let Some(s) = val {
-            Object::String(s)
-        } else {
-            Object::Empty
-        }
-    }
-}
-impl From<Option<&str>> for Object {
-    fn from(val: Option<&str>) -> Self {
-        if let Some(s) = val {
-            Object::String(s.to_string())
-        } else {
-            Object::Empty
-        }
-    }
-}
 impl From<Vec<String>> for Object {
     fn from(val: Vec<String>) -> Self {
         let arr = val.into_iter()
@@ -844,7 +835,14 @@ impl From<Object> for i32 {
         }
     }
 }
-
+impl<I: Into<Object>> From<Option<I>> for Object {
+    fn from(value: Option<I>) -> Self {
+        match value {
+            Some(o) => o.into(),
+            None => Object::Empty,
+        }
+    }
+}
 
 /* 演算 */
 impl PartialOrd for Object {
@@ -1473,6 +1471,15 @@ pub enum MemberCaller {
     UObject(UObject),
     SafeArray(SAVec),
 }
+impl std::fmt::Display for MemberCaller {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            MemberCaller::Module(module) => write!(f, "module: {}", module.name()),
+            MemberCaller::ClassInstance(class_instance) => write!(f, "ins: {}", class_instance.name()),
+            _ => write!(f, "ほにゃ"),
+        }
+    }
+}
 
 impl PartialEq for MemberCaller {
     fn eq(&self, other: &Self) -> bool {
@@ -1556,6 +1563,7 @@ pub enum ObjectType {
     // TYPE_SOCKET_TCP_CLIENT,
     // TYPE_SOCKET_TCP_LISTENER,
     TYPE_SOCKET_WEBSOCKET,
+    TYPE_WEB_SESSION,
 
     TYPE_MEMBER_CALLER,
     TYPE_NOT_VALUE_TYPE,

@@ -77,6 +77,7 @@ pub enum FileConst {
         {o,n="オープンモード",t="定数",d=r#"ファイルの開き方を以下の定数で指定、OR連結可
 - F_READ: 読み取りできるようにする (デフォルト)
 - F_WRITE: 書き込みできるようにする
+- F_WRITE1: Shift_JISで書き込む
 - F_WRITE8: UTF-8で書き込む
 - F_WRITE8B: BOM付きUTF-8で書き込む
 - F_WRITE16: UTF-16LEで書き込む
@@ -99,7 +100,7 @@ pub fn fopen(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
     if fopen.flag.mode == FopenMode::Append {
         let text = args.get_as_string(2, None)?;
         fopen.append(&text)
-            .map_err(|e| builtin_func_error(FopenError(e)))
+            .map_err(|e| builtin_func_error_from_message(FopenError(e)))
     } else {
         match fopen.open() {
             Ok(e) => match e {
@@ -108,7 +109,7 @@ pub fn fopen(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
                     Ok(Object::Fopen(Arc::new(Mutex::new(fopen))))
                 }
             },
-            Err(e) => Err(builtin_func_error(FopenError(e))),
+            Err(e) => Err(builtin_func_error_from_message(FopenError(e))),
         }
     }
 }
@@ -127,7 +128,7 @@ pub fn fclose(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
     let ignore_err = args.get_as_bool(1, Some(false))?;
     let closed = fopen.close()
         .map_or_else(
-            |e| Err(builtin_func_error(FopenError(e))),
+            |e| Err(builtin_func_error_from_message(FopenError(e))),
             |b| Ok(Object::Bool(b))
         );
     if ignore_err && closed.is_err() {
@@ -158,7 +159,7 @@ pub fn fget(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
     let dbl = args.get_as_int(3, Some(0))?;
 
     fopen.read(fget_type, column, dbl)
-        .map_err(|e| builtin_func_error(FopenError(e)))
+        .map_err(|e| builtin_func_error_from_message(FopenError(e)))
 }
 
 #[builtin_func_desc(
@@ -189,7 +190,7 @@ pub fn fput(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
 
     fopen.write(&value, fput_type)
         .map_or_else(
-            |e| Err(builtin_func_error(FopenError(e))),
+            |e| Err(builtin_func_error_from_message(FopenError(e))),
             |_| Ok(Object::Empty)
         )
 }
@@ -242,17 +243,17 @@ pub fn readini(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
             match (section, key) {
                 (Some(section), Some(key)) => {
                     let value = Fopen::ini_read_from_path(&path, &section, &key)
-                        .map_err(|e| builtin_func_error(FopenError(e)))?;
+                        .map_err(|e| builtin_func_error_from_message(FopenError(e)))?;
                     Ok(value.into())
                 },
                 (None, _) => {
                     let sections = Fopen::get_sections_from_path(&path)
-                        .map_err(|e| builtin_func_error(FopenError(e)))?;
+                        .map_err(|e| builtin_func_error_from_message(FopenError(e)))?;
                     Ok(sections.into())
                 },
                 (Some(section), None) => {
                     let keys = Fopen::get_keys_from_path(&path, &section)
-                        .map_err(|e| builtin_func_error(FopenError(e)))?;
+                        .map_err(|e| builtin_func_error_from_message(FopenError(e)))?;
                     Ok(keys.into())
                 },
             }
@@ -298,7 +299,7 @@ pub fn writeini(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
         TwoTypeArg::T(path) => {
             let path = path.unwrap_or(DEFAULT_INI_NAME.to_string());
             Fopen::ini_write_from_path(&path, &section, &key, &value)
-                .map_err(|e| builtin_func_error(FopenError(e)))?;
+                .map_err(|e| builtin_func_error_from_message(FopenError(e)))?;
         },
         TwoTypeArg::U(arc) => {
             let mut fopen = arc.lock().unwrap();
@@ -324,7 +325,7 @@ pub fn deleteini(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult 
         TwoTypeArg::T(path) => {
             let path = path.unwrap_or(DEFAULT_INI_NAME.to_string());
             Fopen::ini_delete_from_path(&path, &section, key.as_deref())
-                .map_err(|e| builtin_func_error(FopenError(e)))?;
+                .map_err(|e| builtin_func_error_from_message(FopenError(e)))?;
         },
         TwoTypeArg::U(arc) => {
             let mut fopen = arc.lock().unwrap();
@@ -393,7 +394,7 @@ pub fn getdir(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
     };
 
     let files = Fopen::list_dir_entries(&dir, &filter, order_by.into(), get_dir, show_hidden, false)
-        .map_err(|e| builtin_func_error(FopenError(e)))?
+        .map_err(|e| builtin_func_error_from_message(FopenError(e)))?
         .iter()
         .map(|s| s.to_string().into())
         .collect();
@@ -618,6 +619,11 @@ pub fn zip(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
         {n="csv",t="文字列",d="csvファイルのパス"},
         {o, n="ヘッダ",t="真偽値",d="csvファイルにヘッダ行があるかどうか"},
         {o, n="TSVモード",t="真偽値またはASCII文字",d="TRUEでセパレータがTSVになる"},
+        {o, n="書き込みエンコーディング",t="F_WRITE定数",d="以下の定数のいずれかにより書き出し時のエンコーディングを指定する
+- F_WRITE1: Shift_JISで書き込む
+- F_WRITE8: UTF-8で書き込む
+- F_WRITE8B: BOM付きUTF-8で書き込む
+- F_WRITE16: UTF-16LEで書き込む"},
     ]
     rtype={desc="開いたCSVを示すオブジェクト", types="CSVオブジェクト"}
 )]
@@ -631,17 +637,18 @@ pub fn csvopen(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
                 if ch.is_ascii() {
                     ch as u8
                 } else {
-                    return Err(builtin_func_error(UErrorMessage::ShouldBeAsciiCharacter(d)));
+                    return Err(builtin_func_error_from_message(UErrorMessage::ShouldBeAsciiCharacter(d)));
                 }
             },
             _ => {
-                return Err(builtin_func_error(UErrorMessage::ShouldBeAsciiCharacter(d)));
+                return Err(builtin_func_error_from_message(UErrorMessage::ShouldBeAsciiCharacter(d)));
             }
         },
         TwoTypeArg::U(b) => if b {b'\t'} else {b','},
     };
-    let csv = Csv::open(&file, header, delimiter)
-        .map_err(|e| builtin_func_error(UErrorMessage::FopenError(e)))?;
+    let flg = args.get_as_int(3, Some(0))?;
+    let csv = Csv::open(&file, header, delimiter, flg)
+        .map_err(|e| builtin_func_error_from_message(UErrorMessage::FopenError(e)))?;
     Ok(Object::Csv(Arc::new(RwLock::new(csv))))
 }
 
@@ -656,7 +663,7 @@ pub fn csvclose(_: &mut Evaluator, _args: BuiltinFuncArgs) -> BuiltinFuncResult 
     let mut w = csv.write().unwrap();
     w.close()
         .map(|_| Object::Empty)
-        .map_err(|e| builtin_func_error(UErrorMessage::FopenError(e)))
+        .map_err(|e| builtin_func_error_from_message(UErrorMessage::FopenError(e)))
 }
 
 #[builtin_func_desc(
@@ -679,7 +686,7 @@ pub fn csvread(_: &mut Evaluator, _args: BuiltinFuncArgs) -> BuiltinFuncResult {
         // 行および列が未指定ならCSV全体
         (None, None) => {
             r.read_all()
-                .map_err(|e| builtin_func_error(UErrorMessage::FopenError(e)))?
+                .map_err(|e| builtin_func_error_from_message(UErrorMessage::FopenError(e)))?
         },
         // 列のみ指定なら該当列の配列
         (None, Some(two)) => match two {

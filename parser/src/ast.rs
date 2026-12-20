@@ -196,6 +196,8 @@ pub enum Expression {
     EmptyArgument,
     /// コールバック関数の引数であることを示す
     Callback,
+    /// ( 式 )
+    Group(Box<Expression>),
 }
 
 impl Expression {
@@ -258,6 +260,7 @@ impl fmt::Display for Expression {
             Expression::RefArg(a) => write!(f, "var {}", a),
             Expression::EmptyArgument => write!(f, ""),
             Expression::Callback => write!(f, "callback"),
+            Expression::Group(expr) => write!(f, "({expr})"),
         }
     }
 }
@@ -364,6 +367,8 @@ pub enum Statement {
         body: BlockStatement,
         is_proc: bool,
         is_async: bool,
+        /// fendの行、LSで使う
+        fend_row: usize,
     },
     Exit,
     ExitExit(i32),
@@ -407,7 +412,7 @@ impl std::fmt::Display for Statement {
             Statement::If { condition:_, consequence:_, alternative:_ } => "If",
             Statement::ElseIf { condition:_, consequence:_, alternatives:_ } => "ElseIf",
             Statement::Select { expression:_, cases:_, default:_ } => "Select",
-            Statement::Function { name:_, params:_, body:_, is_proc:_, is_async:_ } => "Function",
+            Statement::Function { name:_, params:_, body:_, is_proc:_, is_async:_, fend_row:_ } => "Function",
             Statement::Exit => "Exit",
             Statement::ExitExit(_) => "ExitExit",
             Statement::Module(_, _) => "Module",
@@ -2288,6 +2293,9 @@ impl FuncParam {
             None => "###DUMY###",
         }.to_string()
     }
+    pub fn name_ref(&self) -> Option<&str> {
+        self.name.as_deref()
+    }
     pub fn has_type(&self) -> bool {
         ! self.param_type.is_any()
     }
@@ -2305,8 +2313,8 @@ impl FuncParam {
 
 impl fmt::Display for FuncParam {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let name = if self.name.is_some() {
-            self.name.as_ref().unwrap()
+        let name = if let Some(name) = self.name.as_ref() {
+            name
         } else {
             return write!(f, "");
         };

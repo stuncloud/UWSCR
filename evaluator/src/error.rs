@@ -2,7 +2,7 @@ use crate::object::{
     Object, ObjectType,
     fopen::FopenError,
 };
-use crate::gui::UWindowError;
+use crate::gui::{UWindowError, WebViewError};
 use crate::builtins::system_controls::POFF;
 use crate::def_dll::DllType;
 
@@ -19,21 +19,25 @@ use std::fmt;
 #[derive(Debug, Clone)]
 pub struct UError {
     pub kind: UErrorKind,
-    pub message: UErrorMessage,
+    pub message: Box<UErrorMessage>,
     pub is_com_error: bool,
     pub line: UErrorLine,
 }
 
 impl UError {
-    pub fn new(kind: UErrorKind, message: UErrorMessage) -> Self {
+    pub fn new(kind: UErrorKind, message: impl Into<Box<UErrorMessage>>) -> Self {
         Self {
-            kind, message, is_com_error: false,
+            kind,
+            message: message.into(),
+            is_com_error: false,
             line: UErrorLine::default()
         }
     }
-    pub fn new_com_error(kind: UErrorKind, message: UErrorMessage) -> Self {
+    pub fn new_com_error(kind: UErrorKind, message: impl Into<Box<UErrorMessage>>) -> Self {
         Self {
-            kind, message, is_com_error: true,
+            kind,
+            message: message.into(),
+            is_com_error: true,
             line: UErrorLine::default()
         }
     }
@@ -47,7 +51,7 @@ impl UError {
     pub fn exitexit(n: i32) -> Self {
         Self {
             kind: UErrorKind::ExitExit(n),
-            message: UErrorMessage::None,
+            message: UErrorMessage::None.into(),
             is_com_error: false,
             line: UErrorLine::None,
         }
@@ -61,7 +65,7 @@ impl Default for UError {
     fn default() -> Self {
         Self {
             kind: UErrorKind::UnknownError,
-            message: UErrorMessage::Unknown,
+            message: UErrorMessage::Unknown.into(),
             is_com_error: false,
             line: UErrorLine::default()
         }
@@ -72,7 +76,7 @@ impl std::error::Error for UError {}
 
 impl fmt::Display for UError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.message {
+        match &*self.message {
             UErrorMessage::None => write!(f, "{}", self.kind),
             _ => write!(f,
                 "[{}] {}",
@@ -605,7 +609,7 @@ pub enum UErrorMessage {
     InvalidCallbackArgType(DllType),
     CallbackReturnValueCastError,
     DllArgConstSizeIsNotValid,
-    FormError(String),
+    FormError(WebViewError),
     UObjectIsNotAnArray,
     PlusAssignToObjectTypeValueNotAllowed,
     UnavailableFunction,

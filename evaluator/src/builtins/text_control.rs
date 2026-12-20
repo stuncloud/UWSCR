@@ -72,7 +72,7 @@ pub fn length(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
     let obj = args.get_as_object(0, None)?;
     match obj.length() {
         Some(len) => Ok(len.into()),
-        None => Err(builtin_func_error(UErrorMessage::InvalidArgument(obj))),
+        None => Err(builtin_func_error_from_message(UErrorMessage::InvalidArgument(obj))),
     }
 }
 
@@ -90,7 +90,7 @@ pub fn lengthb(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
         Object::Bool(b) => b.to_string().len(),
         Object::Empty => 0,
         Object::Null => 1,
-        o => return Err(builtin_func_error(UErrorMessage::InvalidArgument(o)))
+        o => return Err(builtin_func_error_from_message(UErrorMessage::InvalidArgument(o)))
     };
     Ok(Object::Num(len as f64))
 }
@@ -109,7 +109,7 @@ pub fn lengthu(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
         Object::Bool(b) => b.to_string().len(),
         Object::Empty => 0,
         Object::Null => 1,
-        o => return Err(builtin_func_error(UErrorMessage::InvalidArgument(o)))
+        o => return Err(builtin_func_error_from_message(UErrorMessage::InvalidArgument(o)))
     };
     Ok(Object::Num(len as f64))
 }
@@ -199,7 +199,7 @@ fn test_regex(target: String, pattern: String) -> BuiltinFuncResult {
         Ok(re) => {
             Ok(Object::Bool(re.is_match(target.as_str())))
         },
-        Err(_) => Err(builtin_func_error(UErrorMessage::InvalidRegexPattern(pattern)))
+        Err(_) => Err(builtin_func_error_from_message(UErrorMessage::InvalidRegexPattern(pattern)))
     }
 }
 
@@ -224,7 +224,7 @@ fn match_regex(target: String, pattern: String) -> BuiltinFuncResult {
             }
             Ok(Object::Array(matches))
         },
-        Err(_) => Err(builtin_func_error(UErrorMessage::InvalidRegexPattern(pattern)))
+        Err(_) => Err(builtin_func_error_from_message(UErrorMessage::InvalidRegexPattern(pattern)))
     }
 }
 
@@ -233,7 +233,7 @@ fn replace_regex(target: String, pattern: String, replace_to: String) -> Builtin
         Ok(re) => {
             Ok(Object::String(re.replace_all(target.as_str(), replace_to.as_str()).to_string()))
         },
-        Err(_) => Err(builtin_func_error(UErrorMessage::InvalidRegexPattern(pattern)))
+        Err(_) => Err(builtin_func_error_from_message(UErrorMessage::InvalidRegexPattern(pattern)))
     }
 }
 
@@ -276,7 +276,7 @@ pub fn regex(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
         Object::String(s) |
         Object::RegEx(s) => replace_regex(target, pattern, s.clone()),
         Object::Empty => test_regex(target, pattern),
-        o => Err(builtin_func_error(UErrorMessage::InvalidArgument(o)))
+        o => Err(builtin_func_error_from_message(UErrorMessage::InvalidArgument(o)))
     }
 }
 
@@ -345,7 +345,7 @@ pub fn tojson(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
         uo.to_json_string()
     };
     result.map(|s| s.into())
-        .map_err(|e| builtin_func_error(UErrorMessage::Any(e.to_string())))
+        .map_err(|e| builtin_func_error_from_message(UErrorMessage::Any(e.to_string())))
 }
 
 #[builtin_func_desc(
@@ -374,7 +374,7 @@ pub fn toyaml(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
     let uo = args.get_as_uobject(0)?;
     uo.to_yaml_string()
         .map(|yaml| yaml.into())
-        .map_err(|e| builtin_func_error(UErrorMessage::Any(e.to_string())))
+        .map_err(|e| builtin_func_error_from_message(UErrorMessage::Any(e.to_string())))
 }
 #[builtin_func_desc(
     desc="yaml文字列をUObjectにする",
@@ -953,7 +953,7 @@ pub fn format(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
                 TwoTypeArg::T(s) => {
                     match s.parse() {
                         Ok(u) => u,
-                        Err(_) => Err(builtin_func_error(UErrorMessage::NotANumber(s.into())))?,
+                        Err(_) => Err(builtin_func_error_from_message(UErrorMessage::NotANumber(s.into())))?,
                     }
                 },
                 TwoTypeArg::U(num) => if num < 0.0 {0} else {num as usize},
@@ -975,7 +975,7 @@ pub fn format(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
                     let locale_str = args.get_as_string(3, None).ok();
 
                     system_controls::gettime::format(&fmt, secs, milli, locale_str.as_deref())
-                        .map_err(|e| builtin_func_error(UErrorMessage::FormatTimeError(e.to_string())))?
+                        .map_err(|e| builtin_func_error_from_message(UErrorMessage::FormatTimeError(e.to_string())))?
                 },
                 TwoTypeArg::U(num) => {
                     let digit = args.get_as_int(2, Some(0_i32))?;

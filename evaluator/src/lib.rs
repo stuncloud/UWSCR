@@ -52,8 +52,11 @@ static INIT_LOG_FILE: Once = Once::new();
 type EvalResult<T> = Result<T, UError>;
 
 enum ShortCircuitCondition {
+    /// AND式の結果
     And(bool),
+    /// OR式の結果
     Or(bool),
+    /// それら以外の式の結果
     Other(bool),
 }
 impl ShortCircuitCondition {
@@ -640,7 +643,7 @@ impl Evaluator {
             Statement::Select {expression, cases, default} => {
                 self.eval_select_statement(expression, cases, default)
             },
-            Statement::Function {name, params, body, is_proc, is_async} => {
+            Statement::Function {name, params, body, is_proc, is_async, fend_row:_} => {
                 let Identifier(fname) = name;
                 let func = self.eval_funtcion_definition_statement(&fname, params, body, is_proc, is_async)?;
                 self.env.define_function(&fname, func)?;
@@ -725,9 +728,9 @@ impl Evaluator {
     }
     fn eval_conditional_expression_short_circuit(&mut self, expression: Expression, cond_type: &ConditionType) -> EvalResult<ShortCircuitCondition> {
         match expression {
-            Expression::Infix(Infix::And, l, r) |
-            Expression::Infix(Infix::AndL, l, r) => {
+            Expression::Infix(Infix::And|Infix::AndL, l, r) => {
                 match self.eval_conditional_expression_short_circuit(*l, cond_type)? {
+                    ShortCircuitCondition::Or(true) |
                     ShortCircuitCondition::Other(true) => {
                         match self.eval_conditional_expression_short_circuit(*r, cond_type)? {
                             ShortCircuitCondition::Other(true) => {
@@ -739,14 +742,14 @@ impl Evaluator {
                             short => Ok(short)
                         }
                     },
+                    ShortCircuitCondition::Or(false) |
                     ShortCircuitCondition::Other(false) => {
                         Ok(ShortCircuitCondition::And(false))
                     },
                     short => Ok(short)
                 }
             },
-            Expression::Infix(Infix::Or, l, r) |
-            Expression::Infix(Infix::OrL, l, r) => {
+            Expression::Infix(Infix::Or|Infix::OrL, l, r) => {
                 match self.eval_conditional_expression_short_circuit(*l, cond_type)? {
                     ShortCircuitCondition::And(true) |
                     ShortCircuitCondition::Other(true) => {
@@ -1181,7 +1184,7 @@ impl Evaluator {
 
     fn eval_funtcion_definition_statement(&mut self, name: &String, params: Vec<FuncParam>, body: BlockStatement, is_proc: bool, is_async: bool) -> EvalResult<Object> {
         for statement in &body {
-            if let Statement::Function{name: _, params: _, body: _, is_proc: _, is_async: _} = statement.statement {
+            if let Statement::Function{name: _, params: _, body: _, is_proc: _, is_async: _, fend_row:_} = statement.statement {
                 return Err(UError::new(
                     UErrorKind::FuncDefError,
                     UErrorMessage::NestedDefinition
@@ -1247,7 +1250,7 @@ impl Evaluator {
                 Statement::Hash(hash) => {
                     self.eval_hash_sugar_statement(hash, Some(&module))?;
                 }
-                Statement::Function{name: i, params, body, is_proc, is_async} => {
+                Statement::Function{name: i, params, body, is_proc, is_async, fend_row:_} => {
                     let Identifier(func_name) = i;
                     let mut new_body = Vec::new();
                     for statement in body {
@@ -1289,7 +1292,7 @@ impl Evaluator {
                                 self.env.define_module_const(&name, value.clone())?;
                                 module.add(name, value, ContainerType::Const);
                             },
-                            Statement::Function{name: _, params: _, body: _, is_proc: _, is_async: _}  => {
+                            Statement::Function{name: _, params: _, body: _, is_proc: _, is_async: _, fend_row:_}  => {
                                 return Err(UError::new(
                                     UErrorKind::FuncDefError,
                                     UErrorMessage::NestedDefinition
@@ -1592,19 +1595,18 @@ impl Evaluator {
             Expression::CompoundAssign(l, r, i) => {
                 let left = self.eval_expression(*l.clone())?;
                 let right = self.eval_expression(*r)?;
-                if i == Infix::Plus {
-                    if let Object::UObject(u) = left {
-                        // UObjectの配列はpushできる
-                        // let new_value = Self::object_to_serde_value(right)?;
-                        return if u.push(right) {
-                            Ok(Object::UObject(u))
-                        } else {
-                            Err(UError::new(
-                                UErrorKind::UObjectError,
-                                UErrorMessage::PlusAssignToObjectTypeValueNotAllowed,
-                            ))
-                        };
-                    }
+                if i == Infix::Plus
+                && let Object::UObject(u) = left {
+                    // UObjectの配列はpushできる
+                    // let new_value = Self::object_to_serde_value(right)?;
+                    return if u.push(right) {
+                        Ok(Object::UObject(u))
+                    } else {
+                        Err(UError::new(
+                            UErrorKind::UObjectError,
+                            UErrorMessage::PlusAssignToObjectTypeValueNotAllowed,
+                        ))
+                    };
                 }
                 let value= self.eval_infix_expression(i, left, right)?;
                 self.eval_assign_expression(*l, value)?
@@ -1627,6 +1629,7 @@ impl Evaluator {
             Expression::EmptyArgument => Object::EmptyParam,
             Expression::Callback => Object::Empty,
             Expression::RefArg(e) => self.eval_expr(*e)?,
+            Expression::Group(e) => self.eval_expr(*e)?,
         };
         Ok(obj)
     }
@@ -2070,8 +2073,8 @@ impl Evaluator {
         };
         let (maybe_new, update) = Self::update_array_object(object.clone(), dimension, &new)
             .map_err(|mut e| {
-                if let UErrorMessage::NotAnArray(_) = e.message {
-                    e.message = UErrorMessage::NotAnArray(name.into());
+                if let UErrorMessage::NotAnArray(_) = *e.message {
+                    e.message = UErrorMessage::NotAnArray(name.into()).into();
                 }
                 e
             })?;
@@ -2742,7 +2745,7 @@ impl Evaluator {
                         },
                         MemberCaller::ClassInstance(ins) => {
                             let obj = {
-                                self.get_module_member(ins.inner(), &member, true)
+                                self.get_module_member(&ins, &member, true)
                             }?;
                             match obj {
                                 Object::Function(f) |
@@ -2827,7 +2830,7 @@ impl Evaluator {
                             let args = arguments.into_iter()
                                 .map(|(_, arg)| arg)
                                 .collect();
-                            let obj = form.invoke_method(&member, args, self)?;
+                            let obj = form.invoke_method(&member, args)?;
                             Ok(obj)
                         },
                         MemberCaller::WebViewRemoteObject(remote) => {
@@ -2917,7 +2920,7 @@ impl Evaluator {
                 if is_func {
                     Ok(Object::MemberCaller(MemberCaller::ClassInstance(ins), member))
                 } else {
-                    self.get_module_member(ins.inner(), &member, is_func)
+                    self.get_module_member(&ins, &member, is_func)
                 }
             },
             Object::Global => {
@@ -3042,8 +3045,10 @@ impl Evaluator {
         }
     }
 
-    fn get_module_member(&self, module: &Module, member: &String, is_func: bool) -> EvalResult<Object> {
-        if module.is_local_member(member, is_func) {
+    fn get_module_member<'a>(&self, into_module_kind: impl Into<ModuleKind<'a>>, member: &String, is_func: bool) -> EvalResult<Object> {
+        let module_kind = into_module_kind.into();
+        if module_kind.as_module().is_local_member(member, is_func) {
+            let module = module_kind.as_module();
             match self.get_variable("this").unwrap_or_default() {
                 Object::Module(this) if this.eq(module) => {
                     // thisとmoduleが同一なのでプライベートメンバを返す
@@ -3073,12 +3078,20 @@ impl Evaluator {
                 UErrorMessage::IsPrivateMember(module.name().into(), member_name)
             ))
         } else if is_func {
-            module.get_function(member)
+            module_kind.as_module().get_function(member)
         } else {
-            match module.get_public_member(member) {
+            match module_kind.as_module().get_public_member(member) {
                 Ok(Object::ExpandableTB(text)) => Ok(self.expand_string(text, true, None)),
                 Ok(Object::Function(_)) => {
-                    Ok(Object::MemberCaller(MemberCaller::Module(module.clone()), member.clone()))
+                    match module_kind {
+                        ModuleKind::Module(module) => {
+                            Ok(Object::MemberCaller(MemberCaller::Module(module.clone()), member.clone()))
+                        },
+                        ModuleKind::Instance(ins) => {
+                            Ok(Object::MemberCaller(MemberCaller::ClassInstance(ins.clone()), member.clone()))
+                        },
+                    }
+
                 },
                 res => res
             }
@@ -3176,6 +3189,28 @@ impl MouseOrg {
     }
 }
 
+enum ModuleKind<'a> {
+    Module(&'a Module),
+    Instance(&'a ClassInstance),
+}
+impl<'a> ModuleKind<'a> {
+    fn as_module(&'a self) -> &'a Module {
+        match self {
+            ModuleKind::Module(module) => module,
+            ModuleKind::Instance(ins) => ins.inner(),
+        }
+    }
+}
+impl<'a> From<&'a Module> for ModuleKind<'a> {
+    fn from(value: &'a Module) -> Self {
+        Self::Module(value)
+    }
+}
+impl<'a> From<&'a ClassInstance> for ModuleKind<'a> {
+    fn from(value: &'a ClassInstance) -> Self {
+        Self::Instance(value)
+    }
+}
 
 #[cfg(test)]
 mod tests {

@@ -257,7 +257,7 @@ pub fn kindofos(_: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncResult {
     let obj = match FromPrimitive::from_i32(t).unwrap_or(KindOfOsResultType::KIND_OF_OS) {
         KindOfOsResultType::IS_64BIT_OS => {
             let is_x64_os = is_64bit_os()
-                .ok_or(builtin_func_error(UErrorMessage::UnsupportedArchitecture))?;
+                .ok_or(builtin_func_error_from_message(UErrorMessage::UnsupportedArchitecture))?;
             Object::Bool(is_x64_os)
         },
         KindOfOsResultType::OSVER_MAJOR => Object::Num(osnum[1]),
@@ -427,7 +427,7 @@ pub fn task(evaluator: &mut Evaluator, mut args: BuiltinFuncArgs) -> BuiltinFunc
             };
             Ok(obj)
         },
-        _ => Err(builtin_func_error(UErrorMessage::BuiltinArgIsNotFunction))
+        _ => Err(builtin_func_error_from_message(UErrorMessage::BuiltinArgIsNotFunction))
     }
 }
 
@@ -1130,10 +1130,10 @@ pub fn sethotkey(evaluator: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFun
                     if let Object::Function(func) = func {
                         sethotkey::HOTKEY_WINDOW_HANDLER.set(vk, mo, func, evaluator);
                     } else {
-                        Err(builtin_func_error(UErrorMessage::IsNotUserFunction(name)))?;
+                        Err(builtin_func_error_from_message(UErrorMessage::IsNotUserFunction(name)))?;
                     }
                 } else {
-                    Err(builtin_func_error(UErrorMessage::FunctionNotFound(name)))?;
+                    Err(builtin_func_error_from_message(UErrorMessage::FunctionNotFound(name)))?;
                 }
             },
             TwoTypeArg::U(func) => {
@@ -1202,7 +1202,7 @@ pub fn gettime(evaluator: &mut Evaluator, args: BuiltinFuncArgs) -> BuiltinFuncR
     let milli = args.get_as_bool(3, Some(false))?;
 
     let val = gettime::get(dt, offset, opt)
-        .map_err(|e| builtin_func_error(UErrorMessage::GetTimeParseError(e.to_string())))?;
+        .map_err(|e| builtin_func_error_from_message(UErrorMessage::GetTimeParseError(e.to_string())))?;
     evaluator.env.set_g_time_const(val.year, val.month, val.date, val.hour, val.minute, val.second, val.millisec, val.day)
         .map_err(BuiltinFuncError::UError)?;
     if milli {

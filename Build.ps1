@@ -9,9 +9,9 @@ param(
     [ValidateSet("x64","x86")]
     [string[]] $Architecture = @("x64","x86"),
     # opencv x64版installビルド先のパス
-    [string] $OpenCV64Install,
+    [string] $OpenCV64Install = $null,
     # opencv x86版installビルド先のパス
-    [string] $OpenCV86Install,
+    [string] $OpenCV86Install = $null,
     [switch] $Document
 )
 
@@ -30,7 +30,7 @@ if ($Release) {
 if ((! $Installer) -or ($Release -and $Installer)) {
     if ("x64" -in $Architecture) {
         # build x64 exe
-        if ($OpenCV64Install -ne $null) {
+        if ($OpenCV64Install) {
             $env:OPENCV_INCLUDE_PATHS = Join-Path $OpenCV64Install 'include'
             $env:OPENCV_LINK_PATHS = Join-Path $OpenCV64Install 'x64\vc16\staticlib'
             $libs = (Join-Path $env:OPENCV_LINK_PATHS '*.lib' | Get-ChildItem).BaseName | ForEach-Object {
@@ -58,7 +58,7 @@ if ((! $Installer) -or ($Release -and $Installer)) {
     }
     if ("x86" -in $Architecture) {
         # build x86 exe
-        if ($OpenCV86Install -ne $null) {
+        if ($OpenCV86Install) {
             $env:OPENCV_INCLUDE_PATHS = Join-Path $OpenCV86Install 'include'
             $env:OPENCV_LINK_PATHS = Join-Path $OpenCV86Install 'x86\vc16\staticlib'
             $libs = (Join-Path $env:OPENCV_LINK_PATHS '*.lib' | Get-ChildItem).BaseName | ForEach-Object {

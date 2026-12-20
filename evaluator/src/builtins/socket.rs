@@ -4,7 +4,7 @@ mod udp;
 mod tcp;
 mod websocket;
 
-use crate::error::{UError, UErrorKind, UErrorMessage, UErrorLine};
+use crate::error::{UError, UErrorMessage};
 use crate::builtins::*;
 use crate::Evaluator;
 use num_derive::{FromPrimitive, ToPrimitive};
@@ -14,12 +14,6 @@ pub use tcp::{TcpClient, TcpListener, EndOfData};
 pub use websocket::{WebSocket, Message};
 
 type SocketResult<T> = Result<T, UError>;
-pub(crate) const SOCKET_CLOSED_ERROR: UError = UError {
-    kind: UErrorKind::SocketError,
-    message: UErrorMessage::SocketHasBeenClosed,
-    is_com_error: false,
-    line: UErrorLine::None,
-};
 
 pub fn builtin_func_sets() -> BuiltinFunctionSets {
     let mut sets = BuiltinFunctionSets::new();
@@ -160,15 +154,14 @@ pub fn tcp_listener(evaluator: &mut Evaluator, _args: BuiltinFuncArgs) -> Builti
         let bytes = Object::ByteArray(bytes);
         let arguments = vec![(Some(Expression::EmptyArgument), bytes)];
         func.invoke(evaluator, arguments, None)
-            .and_then(|obj| {
-                let response = if let Some(bytes) = obj.as_bytearray() {
+            .map(|obj| {
+                if let Some(bytes) = obj.as_bytearray() {
                     Some(bytes)
                 } else if matches!(obj, Object::Bool(false)|Object::Null|Object::Empty) {
                     None
                 } else {
                     Some(obj.to_string().as_bytes().to_vec())
-                };
-                Ok(response)
+                }
             })
     };
     TcpListener::listen(&address, port, &mut handler, eod, to_sec)?;
